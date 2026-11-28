@@ -448,6 +448,10 @@ async function listPackRoots(root: string): Promise<readonly { dir: string; real
     const seenReal = new Set<string>()
     for (const e of entries) {
       if (!e.isDirectory() && !e.isSymbolicLink()) continue
+      // Dot directories are not pack roots: the delete lane keeps retired
+      // copies in <packsDir>/.trash, and a loaded trash copy would shadow or
+      // resurrect a pack the user just deleted.
+      if (e.name.startsWith('.')) continue
       const dir = join(root, e.name)
       let realDir: string
       try {

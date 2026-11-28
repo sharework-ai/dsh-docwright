@@ -73,6 +73,7 @@ export const en = {
   deleteBtn: 'Delete',
   confirmDelete: 'Confirm delete',
   confirmDeleteBreaks: 'Confirm delete ({packs} consume it — their chains break)',
+  deleteIrrecoverable: 'Not on the pack market: deleting cannot be undone by reinstalling (the copy is kept in .trash and can be restored by hand)',
   updatedDone: 'Updated to v{version}.',
   deletedDone: 'Deleted.',
   // Suite section inside the packs view (docs/designs/pack-suites.md): one
@@ -197,6 +198,7 @@ export const zh: Record<string, string> = {
   deleteBtn: '删除',
   confirmDelete: '确认删除',
   confirmDeleteBreaks: '确认删除（{packs} 消费它，删除将断链）',
+  deleteIrrecoverable: '该包未收录在 pack 市场，删除后无法重新安装（会先移入 .trash 留底，可手工找回）',
   updatedDone: '已更新到 v{version}。',
   deletedDone: '已删除。',
   suitesSection: '套件',

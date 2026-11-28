@@ -294,6 +294,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			deleteBtn: "Delete",
 			confirmDelete: "Confirm delete",
 			confirmDeleteBreaks: "Confirm delete ({packs} consume it — their chains break)",
+			deleteIrrecoverable: "Not on the pack market: deleting cannot be undone by reinstalling (the copy is kept in .trash and can be restored by hand)",
 			updatedDone: "Updated to v{version}.",
 			deletedDone: "Deleted.",
 			suitesSection: "Suites",
@@ -410,6 +411,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			deleteBtn: "删除",
 			confirmDelete: "确认删除",
 			confirmDeleteBreaks: "确认删除（{packs} 消费它，删除将断链）",
+			deleteIrrecoverable: "该包未收录在 pack 市场，删除后无法重新安装（会先移入 .trash 留底，可手工找回）",
 			updatedDone: "已更新到 v{version}。",
 			deletedDone: "已删除。",
 			suitesSection: "套件",
@@ -1029,8 +1031,11 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 				size: "sm",
 				variant: "ghost",
 				disabled: busy,
-				onClick: () => armed === "delete" ? run("delete") : setArmed("delete")
-			}, armed === "delete" ? props.consumers.length > 0 ? fill(t("confirmDeleteBreaks"), { packs: props.consumers.join(", ") }) : t("confirmDelete") : t("deleteBtn")), (0, react.createElement)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+				onClick: () => {
+					if (armed !== "delete" && !props.checked) props.check(props.pack.name);
+					armed === "delete" ? run("delete") : setArmed("delete");
+				}
+			}, armed === "delete" ? props.consumers.length > 0 ? fill(t("confirmDeleteBreaks"), { packs: props.consumers.join(", ") }) : t("confirmDelete") : t("deleteBtn")), armed === "delete" && props.checked && props.status !== void 0 && !props.status.onMarket ? (0, react.createElement)("span", { className: `${errorText} text-xs` }, t("deleteIrrecoverable")) : null, (0, react.createElement)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 				size: "sm",
 				variant: "ghost",
 				title: t("zipBtn"),

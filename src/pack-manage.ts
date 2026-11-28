@@ -19,7 +19,7 @@
  */
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { cp, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import type { Dirent } from 'node:fs'
 import { join, relative, sep } from 'node:path'
@@ -718,6 +718,24 @@ async function reloadPacksInPlace(deps: {
  * exists). Chained packs that consume the deleted name keep loading; their
  * next generation fails loud on the missing upstream.
  */
+/** Retired pack copies kept per name under <packsDir>/.trash (deletePack). */
+export const TRASH_KEEP = 5
+
+/** Drop the oldest retired copies of one pack beyond {@link TRASH_KEEP}.
+ * Entries are `<name>-<stamp>`; the stamp sorts, so name order is age order.
+ * Best-effort: a prune failure never fails the delete that triggered it. */
+async function pruneTrash(trashRoot: string, name: string): Promise<void> {
+  try {
+    const entries = await readdir(trashRoot)
+    const mine = entries.filter(e => e.startsWith(`${name}-`)).sort()
+    for (const stale of mine.slice(0, Math.max(0, mine.length - TRASH_KEEP))) {
+      await rm(join(trashRoot, stale), { recursive: true, force: true })
+    }
+  } catch {
+    // No .trash dir or unreadable: nothing to prune.
+  }
+}
+
 export async function deletePack(deps: {
   readonly packs: Map<string, Pack>
   readonly builtinRoot: string
@@ -749,7 +767,27 @@ export async function deletePack(deps: {
     throw new CodedError('packInUse', `pack "${name}" is consumed by installed packs (${consumers.join(', ')}); deleting it breaks their chains. Re-call with force: true to delete anyway, or keep it`, { params: { pack: name, consumers: consumers.join(', ') } })
   }
   const dir = await resolveManagedPackDir(deps.packsDir, name)
-  await rm(dir, { recursive: true, force: true })
+  // Retire, don't destroy: move the directory into <packsDir>/.trash (same
+  // filesystem, so a rename) and keep the newest TRASH_KEEP copies per name.
+  // Local-authored packs are often unrecoverable — the market never had them
+  // — and a rm -rf here made a stray click permanent (2026-11-28: the only
+  // copy of a locally authored pack was lost this way). The loader skips dot
+  // directories, so a retired copy never loads or shadows.
+  // Second-precision stamp: two quick deletes share one backup name, and the
+  // collision path below replaces the older copy with the fresher one.
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-')
+  const trashRoot = join(deps.packsDir, '.trash')
+  const trashTarget = join(trashRoot, `${name}-${stamp}`)
+  try {
+    await mkdir(trashRoot, { recursive: true })
+    // Same-name backup already there (two deletes within the same second):
+    // the old copy loses — the new one is strictly fresher.
+    await rm(trashTarget, { recursive: true, force: true })
+    await rename(dir, trashTarget)
+  } catch {
+    await rm(dir, { recursive: true, force: true })
+  }
+  await pruneTrash(trashRoot, name)
   await reloadPacksInPlace(deps)
   if (deps.cleanupDisabled !== undefined) await deps.cleanupDisabled([name]).catch(() => {})
 }

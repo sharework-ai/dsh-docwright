@@ -569,8 +569,20 @@ function PackLaneActions(props: {
     h(Button, { size: 'sm', variant: 'ghost', disabled: busy || (props.checked && props.laneState === 'checking'),
       onClick: () => (updateAvailable ? (armed === 'update' ? run('update', compatBlocked) : setArmed('update')) : props.check(props.pack.name)) },
       checkLabel),
-    h(Button, { size: 'sm', variant: 'ghost', disabled: busy, onClick: () => (armed === 'delete' ? run('delete') : setArmed('delete')) },
+    h(Button, { size: 'sm', variant: 'ghost', disabled: busy,
+      // Arming the delete also runs the market check when the card has none:
+      // the standing is what answers "recoverable?" — the warning below
+      // needs it, and a check is cheap next to an irreversible-feeling click.
+      onClick: () => {
+        if (armed !== 'delete' && !props.checked) props.check(props.pack.name)
+        armed === 'delete' ? run('delete') : setArmed('delete')
+      } },
       armed === 'delete' ? (props.consumers.length > 0 ? fill(t('confirmDeleteBreaks'), { packs: props.consumers.join(', ') }) : t('confirmDelete')) : t('deleteBtn')),
+    // Guardrail for local-authored packs: when the check says the market has
+    // no such pack, deletion is unrecoverable — say so before the confirm.
+    armed === 'delete' && props.checked && props.status !== undefined && !props.status.onMarket
+      ? h('span', { className: `${errorText} text-xs` }, t('deleteIrrecoverable'))
+      : null,
     h(Button, { size: 'sm', variant: 'ghost', title: t('zipBtn'), onClick: () => downloadZipFile(`/api/docwright/pack-zip?pack=${encodeURIComponent(props.pack.name)}`, `${props.pack.name}.zip`) }, t('zipBtn')),
     h(Button, { size: 'sm', variant: 'ghost', disabled: busy,
       onClick: () => {
