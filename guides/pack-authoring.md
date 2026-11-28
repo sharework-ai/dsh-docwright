@@ -435,7 +435,13 @@ shape; no validation semantics.
    { upstream: [consumedGolden] })`, and assert the expected rule id appears.
    The checkout matters: `node --import tsx/esm` resolves tsx from THAT
    checkout's dependencies — running the same command from the workspace
-   fails with `ERR_MODULE_NOT_FOUND`. Delete the script afterwards; its
+   fails with `ERR_MODULE_NOT_FOUND`. Before the first write, if the
+   workspace is a git checkout, check that `.gitignore` covers the tmp
+   directory (a `.docwright/tmp/` line) — scratch scripts must never show up
+   in `git status`; when the line is missing, propose it to the user and add
+   it only on their approval (ignore ONLY tmp — authored packs under
+   `.docwright/packs/` are deliverables the user may want to commit).
+   Delete the script afterwards; its
    PASS/FAIL log is what the deliverable record keeps.
    Mind two engine facts: function-rule issues carry the RULE's declared
    severity, and cross-artifact rules fail loud without upstream — mutate
