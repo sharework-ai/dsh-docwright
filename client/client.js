@@ -295,6 +295,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			confirmDelete: "Confirm delete",
 			confirmDeleteBreaks: "Confirm delete ({packs} consume it — their chains break)",
 			deleteIrrecoverable: "Not on the pack market: deleting cannot be undone by reinstalling (the copy is kept in .trash and can be restored by hand)",
+			workspaceDeleteHint: "Workspace-tier packs are not deleted here: this pack lives under the session workspace's .docwright/packs/ — the session's own files. Ask the assistant in a session on that workspace to remove the directory ({root}), or delete it yourself and refresh this page.",
 			updatedDone: "Updated to v{version}.",
 			deletedDone: "Deleted.",
 			suitesSection: "Suites",
@@ -312,6 +313,8 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			suiteExternalRef: "consumed outside the suite",
 			suiteExternalMembers: "Members consumed by packs outside the suite: {list}. Deleting breaks their chains.",
 			suiteForce: "Force delete (the whole suite goes, outside consumers break)",
+			suiteWorkspaceHint: "All installed members live under the session workspace's .docwright/packs/, so nothing is deleted here: ask the assistant in a session on that workspace to remove the member directories (or delete them yourself), then refresh this page.",
+			suiteWorkspaceMixed: "These members live in the workspace and are NOT removed by this delete (remove them in the session): {packs}",
 			suiteDeletedDone: "Deleted: {packs}.",
 			suiteFillHint: "Members are missing. Ask the session: doc_market_install { \"suite\": \"<name>\" } installs the rest.",
 			confirmForceUpdate: "Update anyway",
@@ -412,6 +415,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			confirmDelete: "确认删除",
 			confirmDeleteBreaks: "确认删除（{packs} 消费它，删除将断链）",
 			deleteIrrecoverable: "该包未收录在 pack 市场，删除后无法重新安装（会先移入 .trash 留底，可手工找回）",
+			workspaceDeleteHint: "工作区级的包不在此页删除：它位于会话工作区的 .docwright/packs/ 下，属于会话自己的文件。请在会话里让助手删除该目录（{root}），或自行移除后刷新本页。",
 			updatedDone: "已更新到 v{version}。",
 			deletedDone: "已删除。",
 			suitesSection: "套件",
@@ -429,6 +433,8 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			suiteExternalRef: "被套件外引用",
 			suiteExternalMembers: "以下成员被套件外的 pack 消费：{list}。删除会影响它们。",
 			suiteForce: "强制删除（整个套件删除，外部引用断链）",
+			suiteWorkspaceHint: "已安装成员都在会话工作区的 .docwright/packs/ 下，本页不做删除：请在会话里让助手删除对应目录（或自行移除）后刷新本页。",
+			suiteWorkspaceMixed: "以下成员位于工作区，本页删除不会移除它们（请在会话中删除）：{packs}",
 			suiteDeletedDone: "已删除：{packs}。",
 			suiteFillHint: "成员未装齐。请在会话中执行 doc_market_install { \"suite\": \"<名称>\" } 补齐。",
 			confirmForceUpdate: "仍要更新",
@@ -976,6 +982,9 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 				consumers: props.consumers,
 				disabled: props.disabled,
 				onDone: props.onDone
+			}) : pack.origin.kind === "workspace" && props.suites.length === 0 ? (0, react.createElement)(WorkspaceDeleteActions, {
+				root: `${pack.origin.root}/${pack.name}`,
+				t
 			}) : null), paramsOpen ? (0, react.createElement)("div", { className: "mt-1.5 border-t-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] pt-1.5" }, pack.params.length === 0 ? (0, react.createElement)("p", { className: muted }, t("empty")) : pack.params.map((d) => (0, react.createElement)(PackDeclRow, {
 				key: d.name,
 				d,
@@ -1050,6 +1059,19 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 				}
 			}, props.disabled ? armed === "enable" ? t("confirmEnable") : t("enableBtn") : armed === "disable" ? props.consumers.length > 0 ? fill(t("confirmDisableBreaks"), { packs: props.consumers.join(", ") }) : t("confirmDisable") : t("disableBtn")), busy ? (0, react.createElement)("span", { className: muted }, t("saving")) : null, rendered !== void 0 ? (0, react.createElement)("span", { className: `${errorText} whitespace-pre-wrap` }, rendered.text, rendered.detail !== void 0 ? (0, react.createElement)("span", { className: `${muted} whitespace-pre-wrap` }, `\n${rendered.detail}`) : null) : null);
 		}
+		/** The delete affordance for workspace-tier packs: the button is visible so
+		* the affordance is discoverable, but the install lane never touches the
+		* session workspace — clicking explains where the removal actually happens
+		* instead of doing anything. One click shows the note, another hides it. */
+		function WorkspaceDeleteActions(props) {
+			const [open, setOpen] = (0, react.useState)(false);
+			const { t } = props;
+			return (0, react.createElement)("span", { className: "inline-flex gap-2 items-center flex-wrap" }, (0, react.createElement)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+				size: "sm",
+				variant: "ghost",
+				onClick: () => setOpen((v) => !v)
+			}, t("deleteBtn")), open ? (0, react.createElement)("span", { className: `${errorText} text-xs whitespace-pre-wrap` }, fill(t("workspaceDeleteHint"), { root: props.root })) : null);
+		}
 		/** renderError under its real name (a local alias keeps the call sites short). */
 		function rendered_error(error, lang) {
 			if (error === void 0) return void 0;
@@ -1079,6 +1101,8 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			const [error, setError] = (0, react.useState)(void 0);
 			const [done, setDone] = (0, react.useState)(void 0);
 			const installed = suite.members.filter((m) => m.localVersion !== void 0);
+			const workspaceMembers = installed.filter((m) => props.packs.find((p) => p.name === m.name)?.origin.kind === "workspace");
+			const allWorkspace = installed.length > 0 && workspaceMembers.length === installed.length;
 			const external = (0, react.useMemo)(() => externalConsumersOf(suite, props.packs), [suite, props.packs]);
 			const needsForce = external.size > 0;
 			const compatBlocked = error?.code === "compatBreak";
@@ -1137,13 +1161,13 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			}, t("zipBtn")), busy ? (0, react.createElement)("span", { className: smallMuted }, t("saving")) : null, done !== void 0 && !busy ? (0, react.createElement)("span", { className: smallMuted }, done) : null, rendered !== void 0 ? (0, react.createElement)(ErrorLine, {
 				error,
 				lang: props.lang
-			}) : null), armedDelete ? (0, react.createElement)("div", { className: `${smallMuted} mt-1.5 border-t-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] pt-1.5` }, fill(t("suiteDeleteSummary"), { packs: installed.map((m) => m.name).join("、") || "—" }), needsForce ? (0, react.createElement)("div", { className: "mt-1" }, fill(t("suiteExternalMembers"), { list: [...external.entries()].map(([m, cs]) => `${m} ← ${cs.join(", ")}`).join("；") }), (0, react.createElement)("label", { className: "mt-1 flex items-center gap-1.5 cursor-pointer" }, (0, react.createElement)("input", {
+			}) : null), armedDelete ? (0, react.createElement)("div", { className: `${smallMuted} mt-1.5 border-t-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] pt-1.5` }, fill(t("suiteDeleteSummary"), { packs: installed.map((m) => m.name).join("、") || "—" }), allWorkspace ? (0, react.createElement)("div", { className: `${errorText} text-xs mt-1` }, t("suiteWorkspaceHint")) : workspaceMembers.length > 0 ? (0, react.createElement)("div", { className: `${errorText} text-xs mt-1` }, fill(t("suiteWorkspaceMixed"), { packs: workspaceMembers.map((m) => m.name).join("、") })) : null, needsForce ? (0, react.createElement)("div", { className: "mt-1" }, fill(t("suiteExternalMembers"), { list: [...external.entries()].map(([m, cs]) => `${m} ← ${cs.join(", ")}`).join("；") }), (0, react.createElement)("label", { className: "mt-1 flex items-center gap-1.5 cursor-pointer" }, (0, react.createElement)("input", {
 				type: "checkbox",
 				checked: forceDelete,
 				onChange: (e) => setForceDelete(e.target.checked)
 			}), t("suiteForce"))) : null, (0, react.createElement)("div", { className: "mt-1.5" }, (0, react.createElement)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 				size: "sm",
-				disabled: busy || installed.length === 0 || needsForce && !forceDelete,
+				disabled: busy || installed.length === 0 || allWorkspace || needsForce && !forceDelete,
 				onClick: runDelete
 			}, t("suiteDeleteConfirm")))) : null, openMember !== void 0 ? (0, react.createElement)("div", { className: "mt-1.5 border-t-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] pt-1.5" }, props.renderMember(openMember) ?? (0, react.createElement)("p", { className: muted }, openMember)) : null));
 		}
