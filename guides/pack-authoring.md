@@ -61,16 +61,24 @@ Two lanes; pick explicitly before writing files:
   where the full test suite (mutation tests, deterministic loop tests, host
   smoke) can run. Merge via feature branch.
 - **packsDir lane** (custom packs): the `packsDir` config entry is the only
-  install point that does not touch the repository. Convention:
-  `<workspace>/.docwright/packs/` (absolute path in cordis.yml). A same-name
-  pack there overrides the built-in one. If the directory is inside the
-  session workspace you can write it with normal file tools; if outside, ask
-  the user to place files or approve the write. RECOMMENDED authoring spot:
-  the workspace `.docwright/packs/` tier is a fixed load tier loaded
-  dynamically per call — edit a pack file and the next generation call uses
-  it, no plugin reload needed. Keep the long-term source of truth in an
-  authoring repository (or the repo lane's `packs/`) and symlink it into the
-  workspace directory for debugging; publish via the market.
+  install point that does not touch the repository — market install/update/
+  delete write here, and it defaults to the USER-LEVEL
+  `$DSH_HOME/docwright/packs` when unset, so a deployment without a
+  workspace-relative override collects packs in the home directory by
+  design. A same-name pack there overrides the built-in one. If the
+  directory is inside the session workspace you can write it with normal
+  file tools; if outside, ask the user to place files or approve the write.
+  RECOMMENDED authoring spot: the SESSION WORKSPACE's own
+  `<workspace>/.docwright/packs/` tier — a separate, fixed load tier loaded
+  dynamically per call (edit a pack file and the next generation call uses
+  it, no plugin reload needed). It is distinct from the install dir:
+  resolution order is builtin `packs/` → `packsDir` → `extraPacksDir`
+  (profile-owned authoring checkout) → workspace tier, later same-name wins;
+  `searchWorkspacePacksUpward` extends the workspace tier to parent
+  directories, `disabledPacks` drops names (a disabled upstream fails loud).
+  Keep the long-term source of truth in an authoring repository (or the
+  repo lane's `packs/`) and symlink it into the workspace directory for
+  debugging; publish via the market.
 
 **Loading happens at plugin apply time**: after writing or changing pack
 files OUTSIDE the workspace tier, the plugin must re-apply before
@@ -313,10 +321,11 @@ closes its own loop (generate → validate → repair).
   - **Declared fan-out (mode B, IMPLEMENTED 2026-11-14)**: the planning
     array uses your domain vocabulary (e.g. `epics[]` + `code`). The
     downstream pack declares it in the manifest — `fanout: { array: "epics",
-    idField: "code", titleField?: "..." }` — and the engine generalizes:
+    idField: "code", titleField?: "...", depth? }` — and the engine generalizes:
     targetIndex candidates list your entries, per-function artifacts are
     engine-named `<pack>-<code>`, and doc_chain_status coverage runs over
-    your array. Reference implementation: examples/packsdir/idea-board +
+    your array (`depth` ≥ 2 when the planning array itself nests; see the
+    fan-out pattern section below). Reference implementation: examples/packsdir/idea-board +
     idea-note (tests/pack-fanout-general.spec.ts). Without a declaration the
     COSMIC shape functions[]/funcId applies.
   Whichever mode: anchor by index or identity, never by prose similarity.
@@ -437,18 +446,23 @@ shape; no validation semantics.
   what the model sees in `doc_packs` — state what the pack generates, what it
   consumes, and its granularity, in one sentence.
 - Market metadata lives IN the manifest (see the table above): `author`,
-  `category`, `license`, `homepage`. The submission page locks whatever it
+  `tags`, `license`, `homepage`. The submission page locks whatever it
   reads from the archive, so write these before packing — a missing `author`
-  or an out-of-whitelist `category` means hand-filling them on the submit
-  page.
+  or a `tags` entry outside the whitelist means hand-filling them on the
+  submit page.
 - Repository lane: feature branch, full gates (tests, coverage, typecheck,
   build), merge, README/manual section, changelog entry. packsDir lane: the
   health sheet from `pack:check` plus the real e2e observation log are the
-  deliverable record.
+  deliverable record — include the mutation-test script and its output (the
+  throwaway script from the ladder's step 2 is a deliverable on this lane,
+  not a discardable artifact), and the e2e observation log covering the
+  confirmation gate, convergence, green receipt, `reused: true` on a second
+  file-based-inputs call, and `doc_chain_status` for chained packs.
 - Publishing: packs go to the market's review queue one by one, unchanged.
   When Stage 5 concluded (and the user agreed) that the decomposition is a
   suite, ALSO submit the suite form into the same review queue — name,
-  bilingual description, category, version, and the member list taken
+  bilingual description, tags (same whitelist as packs), version, and the
+  member list taken
   directly from this decomposition's result (no tarball: the suite is a
   form submission, not an archive). The suite goes live only after the
   review passes. Remember what going live means: from then on every member
