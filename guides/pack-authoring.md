@@ -258,7 +258,15 @@ out-of-range score fails loud.
   instant artifact reuse.
 - Upstream: hard dependency → `consumes` (tool-verified green receipts);
   optional background → rider (the caller passes it in `upstream`; your rules
-  must tolerate absence) or explicit assumption registration.
+  must tolerate absence) or explicit assumption registration. A chain runs
+  inside ONE topic directory: the caller passes the same `topic` to every
+  pack of the chain, and upstream paths point into that topic's
+  `<topic>/output/` — continuing an existing work item reuses its topic
+  (find it with `doc_artifacts`; ask the user for a topic name only when no
+  topic exists yet). This is a CALL-side convention, not a pack param: a
+  downstream pack never declares a "topic name" parameter — the engine
+  resolves the output root from the `topic` argument and pins the naming
+  triple (`artifactPrefix` + `topicNoPattern`/`topicNo`) instead.
 - Artifacts: `scope: "topic"` (default; lands under `<topic>/output/`) vs
   `"workspace"` (project-level directory, ignores topic). `requiresTopic:
   true` pins one-work-item-per-topic. `artifactPrefix` hands naming to the
