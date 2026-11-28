@@ -107,6 +107,19 @@ async function parse<T>(response: Response): Promise<T> {
     if (typeof envelope.detail === 'string') coded.detail = envelope.detail
     throw new ApiError(message, coded)
   }
+  // A 200 can still carry the error envelope (the pack-updates lane answers
+  // `marketUnreachable` as 200 BY DESIGN so the card renders it inline —
+  // docs at the route). Treat it as the failure it is; letting it through
+  // handed `undefined` payload fields to callers and crashed the section
+  // (delete a pack, then its card's update check → "rows is not iterable").
+  const okEnvelope = body as { error?: unknown; code?: unknown; params?: unknown; detail?: unknown }
+  if (okEnvelope.error !== undefined && (typeof okEnvelope.error !== 'object' || okEnvelope.error === null)) {
+    const coded: { code?: string; params?: Readonly<Record<string, string | number>>; detail?: string } = {}
+    if (typeof okEnvelope.code === 'string') coded.code = okEnvelope.code
+    if (typeof okEnvelope.params === 'object' && okEnvelope.params !== null) coded.params = okEnvelope.params as Readonly<Record<string, string | number>>
+    if (typeof okEnvelope.detail === 'string') coded.detail = okEnvelope.detail
+    throw new ApiError(typeof okEnvelope.error === 'string' ? okEnvelope.error : String(okEnvelope.error), coded)
+  }
   return body as T
 }
 

@@ -66,6 +66,14 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 				if (typeof envelope.detail === "string") coded.detail = envelope.detail;
 				throw new ApiError(message, coded);
 			}
+			const okEnvelope = body;
+			if (okEnvelope.error !== void 0 && (typeof okEnvelope.error !== "object" || okEnvelope.error === null)) {
+				const coded = {};
+				if (typeof okEnvelope.code === "string") coded.code = okEnvelope.code;
+				if (typeof okEnvelope.params === "object" && okEnvelope.params !== null) coded.params = okEnvelope.params;
+				if (typeof okEnvelope.detail === "string") coded.detail = okEnvelope.detail;
+				throw new ApiError(typeof okEnvelope.error === "string" ? okEnvelope.error : String(okEnvelope.error), coded);
+			}
 			return body;
 		}
 		/** Fetch the params catalog (packs, aggregation groups, config provenance). */

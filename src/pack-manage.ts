@@ -333,7 +333,11 @@ export async function checkPackUpdates(deps: {
   // Single-pack check: the market's per-pack detail endpoint answers exactly
   // one record — no catalog-wide index fetch for one card.
   if (onlyPack !== undefined) {
-    const pack = managed[0]!
+    // A just-deleted pack is no longer installed: there is no local state to
+    // show, so answer empty instead of dereferencing managed[0] (which would
+    // throw on undefined and surface as a bogus marketUnreachable envelope).
+    const pack = managed[0]
+    if (pack === undefined) return []
     try {
       const response = await (deps.fetchImpl ?? fetch)(`${deps.marketUrl}/api/packs/${encodeURIComponent(onlyPack)}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10_000) })
       if (response.status === 404) {
