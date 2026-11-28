@@ -19,7 +19,6 @@ import { Background, Controls, Handle, MarkerType, Position, ReactFlow } from '@
 import type { Edge, Node, NodeProps } from '@xyflow/react'
 import dagre, { Graph as DagreGraph } from '@dagrejs/dagre'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import { packAnchorId } from './ParamsSection.tsx'
 import type { UiPackEntry } from './api.ts'
 import type { Translate } from './locales.ts'
 
@@ -173,7 +172,8 @@ export function PackGraphSection(props: {
   disabledNames: ReadonlySet<string>
   suites: ReadonlyMap<string, readonly string[]>
   t: Translate
-  onJump: (view: 'packs' | 'suites', anchor: string) => void
+  /** Node click → the view's jump (suite members expand their card first; standalone packs scroll straight to the anchor). */
+  onFocusPack: (name: string) => void
 }) {
   const { t } = props
   const [open, setOpen] = useState(false)
@@ -209,8 +209,7 @@ export function PackGraphSection(props: {
                 nodesConnectable: false,
                 elementsSelectable: false,
                 onNodeClick: (_event, node) => {
-                  const entry = byName.get(node.id)
-                  if (entry !== undefined) props.onJump('packs', packAnchorId(entry.origin, entry.name))
+                  if (byName.has(node.id)) props.onFocusPack(node.id)
                 },
               },
               h(Background, { gap: 20, size: 1.2, color: 'rgba(100, 116, 139, 0.28)' }),

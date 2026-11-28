@@ -60,7 +60,7 @@ describe('PackGraph layout + section render (SSR smoke)', () => {
   })
 
   it('the section renders closed without crashing (SSR)', () => {
-    const html = renderToString(createElement(PackGraphSection, { ...input, t: (key: string) => (input.labels as Record<string, string>)[key] ?? key, onJump: () => {} }))
+    const html = renderToString(createElement(PackGraphSection, { ...input, t: (key: string) => (input.labels as Record<string, string>)[key] ?? key, onFocusPack: () => {} }))
     expect(html).toContain('graphToggle')
     expect(html).toContain('button')
   })

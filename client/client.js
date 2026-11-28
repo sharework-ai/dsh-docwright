@@ -13796,8 +13796,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 				nodesConnectable: false,
 				elementsSelectable: false,
 				onNodeClick: (_event, node) => {
-					const entry = byName.get(node.id);
-					if (entry !== void 0) props.onJump("packs", packAnchorId(entry.origin, entry.name));
+					if (byName.has(node.id)) props.onFocusPack(node.id);
 				}
 			}, (0, react.createElement)(Ua, {
 				gap: 20,
@@ -14505,6 +14504,25 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			};
 			const standalone = payload.packs.filter((p) => (props.suites.get(p.name) ?? []).length === 0);
 			const suiteRows = props.suitesLane?.state === "ok" ? props.suitesLane.rows : [];
+			const [openMember, setOpenMember] = (0, react.useState)(void 0);
+			const focusPack = (0, react.useCallback)((name) => {
+				if ((props.suites.get(name) ?? []).length === 0) {
+					const entry = payload.packs.find((p) => p.name === name);
+					if (entry !== void 0) props.onJump("packs", packAnchorId(entry.origin, name));
+					return;
+				}
+				setOpenMember(name);
+				window.setTimeout(() => {
+					document.getElementById(packAnchorId(payload.packs.find((p) => p.name === name).origin, name))?.scrollIntoView({
+						behavior: "smooth",
+						block: "center"
+					});
+				}, 120);
+			}, [
+				props.suites,
+				payload.packs,
+				props.onJump
+			]);
 			return (0, react.createElement)("div", null, lane.state === "unreachable" ? (0, react.createElement)("p", { className: muted }, t("updateCheckFailed")) : null, laneDone !== void 0 ? (0, react.createElement)("p", { className: muted }, laneDone) : null, suiteRows.length > 0 ? [(0, react.createElement)("h4", {
 				key: "suites-head",
 				className: `${muted} m-0 mb-2 font-semibold`
@@ -14517,7 +14535,9 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 				resolveText: props.resolveText,
 				onJump: props.onJump,
 				onSaved: props.onSaved,
-				renderMember: renderMemberCard
+				renderMember: renderMemberCard,
+				openMember,
+				onOpenMember: setOpenMember
 			}))] : props.suitesLane !== void 0 ? (0, react.createElement)("p", {
 				key: "suites-empty",
 				className: muted
@@ -14554,7 +14574,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 				disabledNames,
 				suites: props.suites,
 				t,
-				onJump: props.onJump
+				onFocusPack: focusPack
 			}));
 		}
 		/** One pack card: identity + description + action row on top; the parameter
@@ -14712,7 +14732,8 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			const { suite, t, resolveText } = props;
 			const [armedDelete, setArmedDelete] = (0, react.useState)(false);
 			const [forceDelete, setForceDelete] = (0, react.useState)(false);
-			const [openMember, setOpenMember] = (0, react.useState)(void 0);
+			const openMember = props.openMember;
+			const setOpenMember = props.onOpenMember;
 			const [busy, setBusy] = (0, react.useState)(false);
 			const [error, setError] = (0, react.useState)(void 0);
 			const [done, setDone] = (0, react.useState)(void 0);

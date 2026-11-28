@@ -392,12 +392,28 @@ function PacksView(props: { payload: ParamsPayload; suites: ReadonlyMap<string, 
   // standalone list fully working; the suite note is one muted line.
   const standalone = payload.packs.filter(p => (props.suites.get(p.name) ?? []).length === 0)
   const suiteRows = props.suitesLane?.state === 'ok' ? props.suitesLane.rows : []
+  // The expanded member card lives at the VIEW level so the pack graph's node
+  // click can reach it too: a suite member's full card only exists once its
+  // chip expanded, so the graph asks the view to expand, then both paths
+  // scroll to the same anchor.
+  const [openMember, setOpenMember] = useState<string | undefined>(undefined)
+  const focusPack = useCallback((name: string) => {
+    if ((props.suites.get(name) ?? []).length === 0) {
+      const entry = payload.packs.find(p => p.name === name)
+      if (entry !== undefined) props.onJump('packs', packAnchorId(entry.origin, name))
+      return
+    }
+    setOpenMember(name)
+    window.setTimeout(() => {
+      document.getElementById(packAnchorId(payload.packs.find(p => p.name === name)!.origin, name))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 120)
+  }, [props.suites, payload.packs, props.onJump])
   return h('div', null,
     lane.state === 'unreachable' ? h('p', { className: muted }, t('updateCheckFailed')) : null,
     laneDone !== undefined ? h('p', { className: muted }, laneDone) : null,
     suiteRows.length > 0
       ? [h('h4', { key: 'suites-head', className: `${muted} m-0 mb-2 font-semibold` }, t('suitesSection')),
-        ...suiteRows.map(s => h(SuiteCard, { key: `${s.org ?? ''}-${s.name}`, suite: s, packs: payload.packs, t, lang: props.lang, resolveText: props.resolveText, onJump: props.onJump, onSaved: props.onSaved, renderMember: renderMemberCard }))]
+        ...suiteRows.map(s => h(SuiteCard, { key: `${s.org ?? ''}-${s.name}`, suite: s, packs: payload.packs, t, lang: props.lang, resolveText: props.resolveText, onJump: props.onJump, onSaved: props.onSaved, renderMember: renderMemberCard, openMember, onOpenMember: setOpenMember }))]
       : props.suitesLane !== undefined
         ? h('p', { key: 'suites-empty', className: muted }, props.suitesLane.state === 'unreachable' ? t('suitesUnreachable') : t('suitesEmpty'))
         : null,
@@ -414,7 +430,7 @@ function PacksView(props: { payload: ParamsPayload; suites: ReadonlyMap<string, 
     // The relationship graph (docs/designs/pack-graph.md): consumes chains +
     // cycle highlighting, bottom of the 套件和包 view; data is the payload
     // the cards already read, so the graph and the chips can never disagree.
-    h(PackGraphSection, { key: 'pack-graph', packs: payload.packs, cycles: payload.cycles ?? [], disabledNames, suites: props.suites, t, onJump: props.onJump }))
+    h(PackGraphSection, { key: 'pack-graph', packs: payload.packs, cycles: payload.cycles ?? [], disabledNames, suites: props.suites, t, onFocusPack: focusPack }))
 }
 
 /** One pack card: identity + description + action row on top; the parameter
@@ -645,11 +661,15 @@ type SuitesLane = { state: 'ok' | 'unreachable'; rows: readonly UiSuiteStatus[] 
  * mark; deleting such a suite needs the force box (the confirm area names
  * the affected consumers). A compatBreak refusal on 更新套件 arms one force
  * re-run that answers the server's aggregated warning. */
-function SuiteCard(props: { suite: UiSuiteStatus; packs: readonly UiPackEntry[]; t: Translate; lang: 'zh' | 'en'; resolveText: (value: unknown) => string; onJump: (view: 'packs' | 'suites', anchor: string) => void; onSaved: () => void; renderMember: (name: string) => ReturnType<typeof h> | null }) {
+function SuiteCard(props: { suite: UiSuiteStatus; packs: readonly UiPackEntry[]; t: Translate; lang: 'zh' | 'en'; resolveText: (value: unknown) => string; onJump: (view: 'packs' | 'suites', anchor: string) => void; onSaved: () => void; renderMember: (name: string) => ReturnType<typeof h> | null; openMember: string | undefined; onOpenMember: (name: string | undefined) => void }) {
   const { suite, t, resolveText } = props
   const [armedDelete, setArmedDelete] = useState(false)
   const [forceDelete, setForceDelete] = useState(false)
-  const [openMember, setOpenMember] = useState<string | undefined>(undefined)
+  // The expanded member card is owned by the PacksView (lifted state): the
+  // pack graph's node click expands the same member, so one pack can never be
+  // open in two suite cards nor fight the graph's scroll-to-card.
+  const openMember = props.openMember
+  const setOpenMember = props.onOpenMember
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Error | undefined>(undefined)
   const [done, setDone] = useState<string | undefined>(undefined)
