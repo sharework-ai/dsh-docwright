@@ -136,6 +136,13 @@ user's signature before any file is written. Two checkpoints:
 - **Gate 1 — artifact plan (end of Stage 1)**: present the docType list,
   each artifact's granularity (single vs fan-out), reuse classification,
   and the chain sketch. Cheap to fix now, expensive after schemas exist.
+  Batch workspace-hygiene asks into THIS gate: if the workspace is a git
+  checkout, include the `.gitignore` question for `.docwright/tmp/` here
+  (one line: tmp is not ignored — add a `.docwright/tmp/` entry? add only
+  on approval; never ignore `.docwright/packs/` — authored packs are
+  deliverables). Hygiene approvals ride with design approvals — never
+  surface them as a separate prompt after the user has already confirmed
+  the contract.
 - **Gate 2 — design contract table (end of Stage 6, before Stage 3/7
   development writes any file)**: one table covering the schema shape
   (fields, enums, patterns), the **naming triple** (`artifactPrefix` +
@@ -435,11 +442,11 @@ shape; no validation semantics.
    { upstream: [consumedGolden] })`, and assert the expected rule id appears.
    The checkout matters: `node --import tsx/esm` resolves tsx from THAT
    checkout's dependencies — running the same command from the workspace
-   fails with `ERR_MODULE_NOT_FOUND`. Before the first write, if the
-   workspace is a git checkout, check that `.gitignore` covers the tmp
-   directory (a `.docwright/tmp/` line) — scratch scripts must never show up
-   in `git status`; when the line is missing, propose it to the user and add
-   it only on their approval (ignore ONLY tmp — authored packs under
+   fails with `ERR_MODULE_NOT_FOUND`. The `.gitignore` question for the tmp
+   directory should already be settled at Gate 1; only if it was not, check
+   before the first write: in a git-managed workspace the scratch scripts
+   must never show up in `git status` — propose the `.docwright/tmp/` line
+   and add it only on approval (ignore ONLY tmp — authored packs under
    `.docwright/packs/` are deliverables the user may want to commit).
    Delete the script afterwards; its
    PASS/FAIL log is what the deliverable record keeps.
