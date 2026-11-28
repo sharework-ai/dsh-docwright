@@ -99,6 +99,9 @@ Run the checker after every asset you complete — never batch to the end:
 ```sh
 pnpm run pack:check -- <packs-root>                # from a docwright repository checkout
 pnpm run pack:check -- <packs-root> --with packs   # your pack consumes packs that live in another root (e.g. the built-in packs/)
+pnpm run pack:check -- <packs-root> --with <other-workspace>/.docwright/packs
+# --with takes a PACKS root (subdirectories are packs), never a workspace dir; use it
+# whenever a consumed pack loads from a different deployment root than your pack.
 ```
 
 `<packs-root>` is the directory whose SUBDIRECTORIES are packs (e.g. `<workspace>/.docwright/packs/`) — pointing it at one individual pack directory fails confusingly. If the session environment has no pnpm/corepack on PATH, invoke the runner directly (same thing the npm script does):
@@ -214,7 +217,10 @@ param-driven checks.
   Declared regex params: empty string = check off; non-empty must compile
   (checked at load time).
 - Cross-artifact rules: function rules receive `context.upstream` (parsed
-  upstream artifacts). If a consumed upstream is missing or of the wrong
+  upstream artifacts). Its shape: an ARRAY of the parsed artifacts in the
+  order the caller passed them — not keyed by pack name — so identify your
+  upstream by `docType` or an identity field, and fail loud when nothing
+  matches. If a consumed upstream is missing or of the wrong
   type, fail loud — never skip silently.
 
 **Function-rule programming contract**: `rules/functions.js` is a plain
@@ -420,12 +426,17 @@ shape; no validation semantics.
 2. **Mutation tests**: for every rule family, corrupt the golden
    sample deliberately, assert the checker catches it — one corruption per
    family, corrupt → validate → expect the rule id. On
-   the packsDir lane, write a small throwaway script next to the packs
-   (e.g. `<workspace>/.docwright/mutate-test.mts`) and run it from the
-   docwright checkout: import `loadPacks` from `src/pack-loader.ts` and
+   the packsDir lane, write a small throwaway script under
+   `<workspace>/.docwright/tmp/` (e.g. `mutate-test-<pack>.mts` — keep the
+   `.docwright` root clean, only `packs/` lives there) and run it FROM THE
+   DOCWRIGHT CHECKOUT: import `loadPacks` from `src/pack-loader.ts` and
    `DocService` from `src/doc-service.ts`, clone each golden, apply one
    corruption per rule family, call `service.validate(cloned, params,
    { upstream: [consumedGolden] })`, and assert the expected rule id appears.
+   The checkout matters: `node --import tsx/esm` resolves tsx from THAT
+   checkout's dependencies — running the same command from the workspace
+   fails with `ERR_MODULE_NOT_FOUND`. Delete the script afterwards; its
+   PASS/FAIL log is what the deliverable record keeps.
    Mind two engine facts: function-rule issues carry the RULE's declared
    severity, and cross-artifact rules fail loud without upstream — mutate
    through the same entry point real validation uses.
