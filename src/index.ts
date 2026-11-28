@@ -13,7 +13,7 @@ import { checkPackUpdates, checkSuiteStatus, deletePack, deleteSuite, installPac
 import { packEntriesFromDir, packEntriesFromMarket, suiteZipBytes } from './pack-zip.ts'
 import { makeZipSync } from './pack-zip.ts'
 import { setPackParamDefault, updateConfigViaEditor, type ConfigEditorLike } from './params-writes.ts'
-import { defineDocChainStatusTool, defineDocExtractTool, defineDocGenerateTool, defineDocPacksTool, defineDocValidateTool, defineMarketInstallTool, defineMarketSearchTool } from './tools.ts'
+import { defineDocArtifactsTool, defineDocChainStatusTool, defineDocExtractTool, defineDocGenerateTool, defineDocPacksTool, defineDocValidateTool, defineMarketInstallTool, defineMarketSearchTool } from './tools.ts'
 
 /**
  * docwright — closed-loop document generation for deepseek-harness.
@@ -113,6 +113,7 @@ export async function registerTools(ctx: Context, config: DocwrightConfig, built
   ctx.tools.register(defineDocExtractTool(deps))
   ctx.tools.register(defineDocValidateTool(deps))
   ctx.tools.register(defineDocChainStatusTool(deps))
+  ctx.tools.register(defineDocArtifactsTool(deps))
   // Layer-3 capability discovery: the market-search tool exists only when
   // the deployment enables it (default on); its absence is the off signal —
   // no copy changes at runtime.

@@ -268,7 +268,7 @@ describe('registerTools wiring', () => {
     expect(JSON.parse(resNoSettings.body).error).toContain('config editor is not available')
     const first = handlers.length
     await registerTools(ctx as never, { workspaceRoot: '/w' } as never, packsRoot)
-    expect(registered).toHaveLength(7)
+    expect(registered).toHaveLength(8)
     expect(registered).toContain('doc_market_search')
     expect(registered).toContain('doc_market_install')
     // The read catalog plus the two write channels, then the pack lane

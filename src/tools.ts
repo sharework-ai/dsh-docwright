@@ -1,4 +1,5 @@
-import { mkdir, readFile, readdir } from 'node:fs/promises'
+import { mkdir, readFile, readdir, stat } from 'node:fs/promises'
+import type { Dirent } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { resolveLocalized } from './description.ts'
@@ -757,7 +758,7 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       pack: { type: 'string', required: true, description: 'Pack name; discover installed packs with doc_packs (e.g. cosmic-plan)' },
       materials: { type: 'array', items: { type: 'string' }, description: 'Material references: paths relative to the active materials dir (references/ for reference knowledge, input/ for the user\'s per-work-item document — packs declare which; topic-level dir wins over the workspace-level one) or #!inline text. Optional for chained packs whose upstream artifacts carry the context' },
       language: { type: 'string', description: 'Output language (default: config defaultLanguage)' },
-      upstream: { type: 'array', items: { type: 'string' }, description: 'Workspace-relative paths to upstream artifacts for chained packs; each must carry a green sidecar receipt (hash-verified, and recording the installed pack version unless config upstreamVersionPolicy is "warn"). Extra green artifacts of installed packs may ride along as context (e.g. the project context), but at least one consumed-type artifact is required' },
+      upstream: { type: 'array', items: { type: 'string' }, description: 'Workspace-relative paths to upstream artifacts for chained packs; each must carry a green sidecar receipt (hash-verified, and recording the installed pack version unless config upstreamVersionPolicy is "warn"). Extra green artifacts of installed packs may ride along as context (e.g. the project context); a pack whose consumes is non-empty requires at least one upstream artifact of a consumed type, while a chain head accepts rider artifacts only. Use doc_artifacts to locate candidate upstream paths' },
       artifactName: { type: 'string', description: 'Output base name, a plain filesystem basename (unicode letters allowed; no path separators, no leading dot; default: <pack>-<timestamp>); REFUSED on engine-named calls — packs declaring artifactPrefix + topicNoPattern name artifacts <PREFIX>-<topicNo> themselves' },
       topic: { type: 'string', description: 'Topic directory name — the work item\'s id plus a free description ("REQ-142 favorites" or "REQ-142-收藏夹"): relocates the output root to <topic>/output/ and the materials dir to <topic>/<materials-dir>/; REQUIRED by packs declaring requiresTopic (per-topic documents such as a requirement analysis, functional design, or technical design), ignored by workspace-scope packs. A topic entering the chain for the first time is confirm-flagged: the call returns a pendingConfirmation whose table leads with the topic row — present it to the user to confirm or correct (infer a sensible default from the inputs when the user did not name one), then re-call with confirm: true' },
       maxRounds: { type: 'number', description: 'Round cap for this call (e.g. when the user asks to try more rounds); clamped to config maxRoundsCeiling' },
@@ -1230,6 +1231,86 @@ export function defineDocValidateTool(deps: ToolDeps) {
         sealed = true
       }
       return { artifactPath, receipt, hashMatches, packVersionStale, ...(sealed === undefined ? {} : { sealed }), summary: summarizeArtifact(artifact) } as unknown as ValidateToolResult
+    },
+  })
+}
+
+/**
+ * Topic artifact inventory (docs/designs/mid-chain-consumption.md): a
+ * pull-based listing of a directory's top-level artifacts with their
+ * sidecar-receipt standing, so mid-chain consumers can pick upstream paths
+ * without browsing directories. Deterministic, no LLM.
+ */
+type ArtifactRow = {
+  readonly artifact: string
+  readonly receipt: boolean
+  readonly pack?: string
+  readonly packVersion?: string
+  readonly isValid?: boolean
+  readonly installed?: boolean
+  readonly language?: string
+  readonly artifactHash?: string
+  readonly markdown?: string
+}
+
+export function defineDocArtifactsTool(deps: ToolDeps) {
+  return defineTool({
+    name: 'doc_artifacts',
+    description: 'List the artifacts under a directory (typically a topic\'s output/) with their sidecar-receipt standing: pack, pack version, green/red, language, content hash, rendered Markdown path when present, and whether the producing pack is installed. Bare JSON without a receipt is flagged — it can never pass upstream verification until doc_generate runs. Deterministic, no LLM. Use it to locate upstream paths for doc_generate when chaining onto another pack\'s outputs.',
+    parameters: {
+      dir: { type: 'string', required: true, description: 'Workspace-relative directory to inventory — conventionally <topic>/output; only its top-level *.json files are listed (receipt sidecars and the generate/ assets/ subdirectories are excluded by design)' },
+    },
+    output: {
+      schema: { type: 'json' },
+      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+    },
+    async execute(args: { dir: string }, exec?: SessionWorkspaceCarrier) {
+      const workspaceRoot = effectiveWorkspaceRoot(exec as SessionWorkspaceCarrier | undefined, deps.config.workspaceRoot)
+      const dirPath = confinePath(workspaceRoot, args.dir, 'dir')
+      const { packs } = await packsForSession(deps, exec)
+      let dirents: Dirent[]
+      try {
+        dirents = await readdir(dirPath, { withFileTypes: true })
+      } catch {
+        // Absence of an output root is normal (nothing generated yet), not an error.
+        return { dir: args.dir, artifacts: [] as ArtifactRow[] }
+      }
+      const rows: ArtifactRow[] = []
+      const jsonFiles = dirents
+        .filter(d => d.isFile() && d.name.endsWith('.json') && !d.name.endsWith('.receipt.json'))
+        .sort((a, b) => a.name.localeCompare(b.name))
+      for (const dirent of jsonFiles) {
+        const absPath = join(dirPath, dirent.name)
+        const artifactRel = relative(workspaceRoot, absPath)
+        let stored: { pack?: unknown; packVersion?: unknown; isValid?: unknown; language?: unknown; artifactHash?: unknown }
+        try {
+          const parsed: unknown = JSON.parse(await readFile(absPath.replace(/\.json$/, '') + '.receipt.json', 'utf8'))
+          stored = typeof parsed === 'object' && parsed !== null ? parsed as typeof stored : {}
+        } catch {
+          stored = {}
+        }
+        if (typeof stored.pack !== 'string') {
+          rows.push({ artifact: artifactRel, receipt: false })
+          continue
+        }
+        let markdown: string | undefined
+        try {
+          const md = await stat(absPath.replace(/\.json$/, '') + '.md')
+          if (md.isFile()) markdown = relative(workspaceRoot, absPath.replace(/\.json$/, '') + '.md')
+        } catch { /* no rendered markdown */ }
+        rows.push({
+          artifact: artifactRel,
+          receipt: true,
+          pack: stored.pack,
+          ...(typeof stored.packVersion === 'string' ? { packVersion: stored.packVersion } : {}),
+          isValid: stored.isValid === true,
+          installed: packs.has(stored.pack),
+          ...(typeof stored.language === 'string' && stored.language.length > 0 ? { language: stored.language } : {}),
+          ...(typeof stored.artifactHash === 'string' ? { artifactHash: stored.artifactHash } : {}),
+          ...(markdown !== undefined ? { markdown } : {}),
+        })
+      }
+      return { dir: args.dir, artifacts: rows }
     },
   })
 }

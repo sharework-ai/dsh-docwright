@@ -329,6 +329,17 @@ closes its own loop (generate → validate → repair).
     idea-note (tests/pack-fanout-general.spec.ts). Without a declaration the
     COSMIC shape functions[]/funcId applies.
   Whichever mode: anchor by index or identity, never by prose similarity.
+- **Generic consumers (rider packs)**: a pack that processes whatever artifact
+  it is handed (render with a different template, reformat, review) — not a
+  dedicated stage of one chain — declares `consumes: []` and takes the
+  caller's `upstream` paths as riders. The engine still verifies every rider
+  (green receipt, content hash, installed pack, matching version) but does
+  not require any particular one; your rules must tolerate upstream absence,
+  and your prompt states what the pack does with each rider. A pack dedicated
+  to one upstream keeps `consumes` — the engine then enforces presence and
+  type, failing loud on missing or wrong upstreams. Callers locate rider
+  candidates with `doc_artifacts` (a directory's artifact listing with
+  receipt standing) instead of browsing directories.
 - Check what exists first: `doc_packs` may already cover the document type;
   org-specific tuning of an existing type = same-name packsDir override, not
   a fork. Chain-level shared params (numbering conventions, tree depth) are
