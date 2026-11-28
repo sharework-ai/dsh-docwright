@@ -697,8 +697,12 @@ function ConfigView(props: { payload: ParamsPayload; t: Translate; lang: 'zh' | 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Error | undefined>(undefined)
   const [done, setDone] = useState(false)
-  const toplevel = entries.filter(e => !e.key.includes('.') && e.type !== 'object')
-  const advanced = entries.filter(e => e.key.startsWith('oscillation.') && e.type !== 'object')
+  // Alphabetical by key: the schema-walk order is declaration order, which
+  // reads as arbitrary to someone scanning for one switch; the key is the
+  // only ordering the cordis.yml reader can predict.
+  const byKey = (a: UiConfigEntry, b: UiConfigEntry): number => a.key.localeCompare(b.key)
+  const toplevel = entries.filter(e => !e.key.includes('.') && e.type !== 'object').sort(byKey)
+  const advanced = entries.filter(e => e.key.startsWith('oscillation.') && e.type !== 'object').sort(byKey)
   const draftOf = (e: UiConfigEntry): string => drafts[e.key] ?? (e.value === undefined ? '' : String(e.value))
   const dirty = entries.some(e => {
     if (e.type === 'boolean') return switches[e.key] !== undefined && switches[e.key] !== e.value

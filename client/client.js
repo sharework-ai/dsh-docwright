@@ -1142,8 +1142,9 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			const [busy, setBusy] = (0, react.useState)(false);
 			const [error, setError] = (0, react.useState)(void 0);
 			const [done, setDone] = (0, react.useState)(false);
-			const toplevel = entries.filter((e) => !e.key.includes(".") && e.type !== "object");
-			const advanced = entries.filter((e) => e.key.startsWith("oscillation.") && e.type !== "object");
+			const byKey = (a, b) => a.key.localeCompare(b.key);
+			const toplevel = entries.filter((e) => !e.key.includes(".") && e.type !== "object").sort(byKey);
+			const advanced = entries.filter((e) => e.key.startsWith("oscillation.") && e.type !== "object").sort(byKey);
 			const draftOf = (e) => drafts[e.key] ?? (e.value === void 0 ? "" : String(e.value));
 			const dirty = entries.some((e) => {
 				if (e.type === "boolean") return switches[e.key] !== void 0 && switches[e.key] !== e.value;
