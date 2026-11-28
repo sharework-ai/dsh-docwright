@@ -50,7 +50,7 @@ export interface UiPackEntry {
   scope: 'workspace' | 'topic'
   consumes: readonly string[]
   paramDriftPolicy?: string
-  origin: { kind: 'builtin' | 'packsDir'; root: string }
+  origin: { kind: 'builtin' | 'packsDir' | 'extraPacksDir' | 'workspace'; root: string }
   params: readonly UiParamDeclaration[]
 }
 

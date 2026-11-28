@@ -31,6 +31,8 @@ Status: PROPOSED（2026-11-14：现状盘点 + 三项提案（软链跟随、装
 | 独立创作库（如 `lab/docwright-packs`） | 仓库 | 包作者 | 域包源码事实源，配 `pack:check` CI 与 suite 投稿表单，经软链/发布接入 |
 | 市场（dm-dev） | — | 审核流程 | 分发通道 |
 
+设置页的删除按钮对工作区层包**只提示、不删除**（2026-11-29）：工作区 `.docwright/packs/` 下的包是会话自己的文件，安装通道不触碰它；按钮保持可见——藏掉按钮用户就不知道包能不能删、该找谁删——点击只渲染提示（去会话里让助手删除该目录，或自行移除后刷新）。suite 删除同理：成员全是工作区副本时确认按钮禁用并提示，混合时照常删除 packsDir 成员、点名不会移除的工作区副本。
+
 ## 背景：插件与 profile
 
 插件装进 profile：各自的 node_modules、bundles 声明、cordis.patch.yml 配置，同一插件可以有多个副本和多份配置——本机 web 与 e2e-docwright 两个 profile 就是实例。因此"装了哪些包"的默认事实源要放在 home 级（`$DSH_HOME/docwright/packs`），不随 profile 走。profile 的配置只有两个作用：packsDir 设了就以它**替换** home 级默认安装目录（替换，不是追加）；extraPacksDir 表达"额外从哪加载"。

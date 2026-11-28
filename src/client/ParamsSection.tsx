@@ -485,7 +485,12 @@ function PackCard(props: {
       pack.origin.kind === 'packsDir' && props.suites.length === 0
         ? h(PackLaneActions, { pack, status: props.status, checked: props.checked, laneState: props.laneState, check: props.checkOne, t, lang: props.lang,
           consumers: props.consumers, disabled: props.disabled, onDone: props.onDone })
-        : null),
+        // Workspace-tier packs are the session's own files, not install-lane
+        // copies: the delete button stays visible, but it only explains — the
+        // removal happens in a session on that workspace (docs/designs/pack-load-dirs.md).
+        : pack.origin.kind === 'workspace' && props.suites.length === 0
+          ? h(WorkspaceDeleteActions, { root: `${pack.origin.root}/${pack.name}`, t })
+          : null),
     paramsOpen
       ? h('div', { className: 'mt-1.5 border-t-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] pt-1.5' },
         pack.params.length === 0
@@ -598,6 +603,18 @@ function PackLaneActions(props: {
       rendered.detail !== undefined ? h('span', { className: `${muted} whitespace-pre-wrap` }, `\n${rendered.detail}`) : null) : null)
 }
 
+/** The delete affordance for workspace-tier packs: the button is visible so
+ * the affordance is discoverable, but the install lane never touches the
+ * session workspace — clicking explains where the removal actually happens
+ * instead of doing anything. One click shows the note, another hides it. */
+function WorkspaceDeleteActions(props: { root: string; t: Translate }) {
+  const [open, setOpen] = useState(false)
+  const { t } = props
+  return h('span', { className: 'inline-flex gap-2 items-center flex-wrap' },
+    h(Button, { size: 'sm', variant: 'ghost', onClick: () => setOpen(v => !v) }, t('deleteBtn')),
+    open ? h('span', { className: `${errorText} text-xs whitespace-pre-wrap` }, fill(t('workspaceDeleteHint'), { root: props.root })) : null)
+}
+
 /** renderError under its real name (a local alias keeps the call sites short). */
 function rendered_error(error: Error | undefined, lang: 'zh' | 'en'): { text: string; detail?: string } | undefined {
   if (error === undefined) return undefined
@@ -631,6 +648,11 @@ function SuiteCard(props: { suite: UiSuiteStatus; packs: readonly UiPackEntry[];
   const [error, setError] = useState<Error | undefined>(undefined)
   const [done, setDone] = useState<string | undefined>(undefined)
   const installed = suite.members.filter(m => m.localVersion !== undefined)
+  // Members whose ACTIVE copy is the session workspace's own file: the
+  // install lane never touches those, so the delete must say so instead of
+  // silently skipping them (docs/designs/pack-load-dirs.md, workspace tier).
+  const workspaceMembers = installed.filter(m => props.packs.find(p => p.name === m.name)?.origin.kind === 'workspace')
+  const allWorkspace = installed.length > 0 && workspaceMembers.length === installed.length
   const external = useMemo(() => externalConsumersOf(suite, props.packs), [suite, props.packs])
   const needsForce = external.size > 0
   const compatBlocked = (error as { code?: string } | undefined)?.code === 'compatBreak'
@@ -685,6 +707,11 @@ function SuiteCard(props: { suite: UiSuiteStatus; packs: readonly UiPackEntry[];
       armedDelete
         ? h('div', { className: `${smallMuted} mt-1.5 border-t-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] pt-1.5` },
           fill(t('suiteDeleteSummary'), { packs: installed.map(m => m.name).join('、') || '—' }),
+          allWorkspace
+            ? h('div', { className: `${errorText} text-xs mt-1` }, t('suiteWorkspaceHint'))
+            : workspaceMembers.length > 0
+              ? h('div', { className: `${errorText} text-xs mt-1` }, fill(t('suiteWorkspaceMixed'), { packs: workspaceMembers.map(m => m.name).join('、') }))
+              : null,
           needsForce
             ? h('div', { className: 'mt-1' },
                 fill(t('suiteExternalMembers'), { list: [...external.entries()].map(([m, cs]) => `${m} ← ${cs.join(', ')}`).join('；') }),
@@ -693,7 +720,7 @@ function SuiteCard(props: { suite: UiSuiteStatus; packs: readonly UiPackEntry[];
                   t('suiteForce')))
             : null,
           h('div', { className: 'mt-1.5' },
-            h(Button, { size: 'sm', disabled: busy || installed.length === 0 || (needsForce && !forceDelete), onClick: runDelete }, t('suiteDeleteConfirm'))))
+            h(Button, { size: 'sm', disabled: busy || installed.length === 0 || allWorkspace || (needsForce && !forceDelete), onClick: runDelete }, t('suiteDeleteConfirm'))))
         : null,
       openMember !== undefined
         ? h('div', { className: 'mt-1.5 border-t-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] pt-1.5' },
