@@ -2,6 +2,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 
 		var module = { exports: {} };
 		var exports = module.exports;
+		if (typeof process === "undefined") globalThis.process = { env: {} };
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 		//#region \0rolldown/runtime.js
 		var __create = Object.create;

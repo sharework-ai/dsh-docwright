@@ -39,6 +39,14 @@ export default defineConfig({
     entryFileNames: 'client.js',
     banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(id)}, factory: (require) => {`,
     footer: 'return module.exports; } });',
-    intro: 'var module = { exports: {} }; var exports = module.exports;',
+    // tsdown 0.12 rejects a `define` key (arktype), so build-time constants
+    // cannot be substituted — and bundled dependencies (@xyflow/react,
+    // @dagrejs/dagre) keep literal `process.env.NODE_ENV` branches in CJS
+    // output. The browser has no `process`, and one reference at require time
+    // kills the whole import ("import failed: process is not defined", seen
+    // 2026-11-29 when the graph libraries joined the bundle). The intro
+    // therefore installs a minimal shim BEFORE the bundled code runs; every
+    // NODE_ENV branch then resolves through plain property access.
+    intro: 'var module = { exports: {} }; var exports = module.exports; if (typeof process === "undefined") { globalThis.process = { env: {} }; }',
   },
 })
