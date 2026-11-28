@@ -30,6 +30,7 @@ import { deleteManagedPack, deleteSuite, fetchPackUpdates, fetchParams, fetchSui
 import { DEPENDS_ICON_PATH, icon, SUITE_ICON_PATH } from './icons.ts'
 import type { ApiError } from './api.ts'
 import type { ParamsPayload, UiConfigEntry, UiPackEntry, UiPackUpdate, UiParamDeclaration, UiShadowedCopy, UiSuiteStatus } from './api.ts'
+import { PackGraphSection } from './PackGraph.tsx'
 import { CONFIG_CHANGED_EVENT } from './sidebar-entry.ts'
 import { en, fill, renderError, translate, zh } from './locales.ts'
 import type { Translate } from './locales.ts'
@@ -81,6 +82,7 @@ const memberChipMissing = `${chip} bg-[rgba(197,48,48,0.10)] border-[rgba(197,48
  * roots (cross-root shadowing) must never collide on one id — the code alone
  * is not the full identity (org/name on the market, root/name locally). */
 const packAnchorId = (origin: { root: string }, name: string): string => `docwright-pack-${name}-${origin.root}`
+export { packAnchorId }
 const suiteAnchorId = (name: string): string => `docwright-suite-${name}`
 
 /** The author's description, inline beneath the parameter name — the primary
@@ -408,7 +410,11 @@ function PacksView(props: { payload: ParamsPayload; suites: ReadonlyMap<string, 
       disabled: disabledNames.has(p.name),
       shadowed: shadowedByName.get(p.name) ?? [],
       rootOf,
-      onDone: text => { setLaneDone(text); props.onSaved(); checkOne(p.name) } })))
+      onDone: text => { setLaneDone(text); props.onSaved(); checkOne(p.name) } })),
+    // The relationship graph (docs/designs/pack-graph.md): consumes chains +
+    // cycle highlighting, bottom of the 套件和包 view; data is the payload
+    // the cards already read, so the graph and the chips can never disagree.
+    h(PackGraphSection, { key: 'pack-graph', packs: payload.packs, cycles: payload.cycles ?? [], disabledNames, suites: props.suites, t, onJump: props.onJump }))
 }
 
 /** One pack card: identity + description + action row on top; the parameter

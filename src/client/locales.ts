@@ -100,6 +100,12 @@ export const en = {
   suiteDeletedDone: 'Deleted: {packs}.',
   suiteFillHint: 'Members are missing. Ask the session: doc_market_install { "suite": "<name>" } installs the rest.',
   confirmForceUpdate: 'Update anyway',
+  // Pack relationship graph (docs/designs/pack-graph.md), bottom of the packs view.
+  graphToggle: 'Pack relationship graph',
+  graphIntro: 'Arrows run upstream → downstream (consumed → consumer). Red edges: consumes cycles · dashed red nodes: consumed but not installed · dimmed: disabled · colored dots: suite membership. Click a node to jump to its card.',
+  graphCycle: 'cycle',
+  graphMissing: 'missing upstream',
+  graphDisabled: 'disabled',
   // Server error codes (src/coded-error.ts): what happened / why / what to do.
   'err.gateRejected': 'The request was rejected by the host (HTTP {status}): not logged in, or the origin check failed. Refresh the page and sign in again.',
   'err.crossSiteWrite': 'Write refused: the request origin does not match the deployment host (cross-site request). Operate from the dsh web UI.',
@@ -126,6 +132,7 @@ export const en = {
   'err.suiteLaneMissing': 'The suite lane is not wired on this deployment; nothing was written.',
   'err.originMismatch': 'Pack "{pack}" now resolves from a different root than the card showed — the views were reloaded in between. Refresh and retry; nothing was written.',
   'err.marketNameClash': 'The market index lists pack "{pack}" more than once; the target would be ambiguous. Nothing was written — report this to the market operator.',
+  'err.consumesCycle': 'Installing would create a consumes cycle ({cycle}): a cyclic chain can never be rooted, so these packs could never generate. Nothing was written — publish a corrected version of one of the packs first, then install again.',
   'err.compatBreak': 'Updating "{pack}" may break consumers below the compat floor: {consumers}. Upgrade those consumers to their latest versions first, then update; or confirm again to update anyway.',
   'err.suiteConsumed': 'Suite "{pack}" has members consumed by packs outside the suite ({consumers}); deleting it breaks their chains. Tick the force box to delete the whole suite anyway, or keep it.',
 }
@@ -225,6 +232,12 @@ export const zh: Record<string, string> = {
   suiteDeletedDone: '已删除：{packs}。',
   suiteFillHint: '成员未装齐。请在会话中执行 doc_market_install { "suite": "<名称>" } 补齐。',
   confirmForceUpdate: '仍要更新',
+  // 包关系图谱（docs/designs/pack-graph.md），包视图底部。
+  graphToggle: '包关系图谱',
+  graphIntro: '箭头从上游指向下游（被依赖 → 依赖方）。红边：循环依赖 · 红色虚框：被依赖但未安装 · 置灰：已停用 · 彩色圆点：所属套件。点击节点可跳到对应卡片。',
+  graphCycle: '循环依赖',
+  graphMissing: '缺失上游',
+  graphDisabled: '已停用',
   // 服务端错误码（src/coded-error.ts）：发生了什么 / 为什么 / 怎么办。
   'err.gateRejected': '请求被宿主拒绝（HTTP {status}）：未登录或来源校验未通过。刷新页面重新登录后再试。',
   'err.crossSiteWrite': '写入被拒绝：请求来源与部署主机不一致（跨站请求）。请从 dsh web 界面发起操作。',
@@ -251,6 +264,7 @@ export const zh: Record<string, string> = {
   'err.suiteLaneMissing': '该部署未接入套件通道，未做任何改动。',
   'err.originMismatch': 'pack「{pack}」当前生效的来源和卡片显示的不一致（期间列表被刷新过）。请刷新后重试；未写入任何内容。',
   'err.marketNameClash': '市场索引中 pack「{pack}」出现了多次，安装目标不明确。未写入任何内容，请联系市场管理员处理。',
+  'err.consumesCycle': '这次安装会形成循环依赖（{cycle}）：成环的链条永远找不到起点，这些 pack 永远无法生成文档。未写入任何内容——请先发布去掉环的修正版本，再重新安装。',
   'err.compatBreak': '更新「{pack}」可能影响低于兼容下限的消费方：{consumers}。建议先把它们升级到最新版本再更新；再次确认可强制更新。',
   'err.suiteConsumed': '套件「{pack}」有成员被套件外的 pack 消费（{consumers}），删除会影响它们。勾选强制删除才会删除整个套件，否则不删除。',
 }

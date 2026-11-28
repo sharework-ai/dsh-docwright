@@ -26,7 +26,7 @@ You get an all-green receipt in seconds — zero LLM calls. This is the determin
 
 ### `doc_packs`
 
-Zero-arg discovery tool: lists installed packs as `[{ name, version, description, languages, consumes, params }]` (params = the pack's declared tunables with type, description, optional default, and the `required`/`confirm`/`overridable`/`extractable` flags). The model-facing descriptions of `doc_generate`/`doc_validate` carry a static invitation to call `doc_packs` first; unknown-pack errors also point there. Descriptions never change with the pack set (pull-based progressive disclosure).
+Zero-arg discovery tool: lists installed packs as `[{ name, version, description, languages, consumes, params }]` (params = the pack's declared tunables with type, description, optional default, and the `required`/`confirm`/`overridable`/`extractable` flags). When any pack's consumes chain loops, the output carries `cycles` (each entry a loop path with the head repeated) — never call `doc_generate` for a pack on a listed cycle; the tool refuses. The model-facing descriptions of `doc_generate`/`doc_validate` carry a static invitation to call `doc_packs` first; unknown-pack errors also point there. Descriptions never change with the pack set (pull-based progressive disclosure).
 
 ### `doc_generate`
 
@@ -127,6 +127,7 @@ packs/cosmic-plan/
 ## Docs
 
 - [Functional spec](docs/designs/docwright-mvp.md) — current-state behavior: tool semantics, loop and receipt details, and the plugin-vs-pack responsibility boundary (what the engine does vs. what a pack author writes).
+- [Pack graph & cycles](docs/designs/pack-graph.md) — the consumes relationship graph, where cycles are checked (authoring gate, install refusal, load-time warning + generate refusal, doc_packs report), and the settings-page graph.
 - [Design docs](docs/designs/) — D1 pack discovery, D2 convergence detection, D3 parameter bridge (all implemented; kept for rationale and veto principles).
 - [Real-LLM e2e runbook](docs/testing/e2e-real-llm.md) — reproduce the closed loop against a live provider (zai coding plan).
 

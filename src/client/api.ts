@@ -89,6 +89,8 @@ export interface ParamsPayload {
   disabledPacks?: readonly string[]
   /** Same-name copies that lost a cross-root clash, keyed display on the winning card. */
   shadowedPacks?: readonly UiShadowedCopy[]
+  /** Consumes cycles among the loaded packs (head repeated at the end) — the pack graph draws them red. */
+  cycles?: readonly (readonly string[])[]
 }
 
 async function parse<T>(response: Response): Promise<T> {

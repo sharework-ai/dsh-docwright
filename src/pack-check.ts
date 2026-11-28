@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DocService } from './doc-service.ts'
 import type { Issue } from './issue.ts'
+import { detectConsumesCycles, formatConsumesCycle } from './pack-graph.ts'
 import { loadPacks } from './pack-loader.ts'
 import type { Pack } from './pack.ts'
 import { resolveEffectiveParams } from './params.ts'
@@ -96,6 +97,13 @@ export async function checkPacks(root: string, options: PackCheckOptions = {}): 
   }
   const entries: PackCheckEntry[] = []
   const failures: string[] = []
+  // Consumes loops over the checked roots (docs/designs/pack-graph.md): the
+  // authoring gate is the earliest moment a loop can be caught — one failure
+  // per loop, red like any other failure, so a looped pack can never pass the
+  // ladder and reach the market.
+  for (const cycle of detectConsumesCycles(packs)) {
+    failures.push(`${cycle[0]}: sits on a consumes cycle (${formatConsumesCycle(cycle)}) — the loop can never be rooted, so golden validation and real generation both dead-end; fix: remove one edge from the loop by editing one of these packs' manifest.json (each pack lists its consumed upstreams), then re-run pack:check`)
+  }
   for (const pack of packs.values()) {
     // Prefix/pattern pairing (guide Stage 4): a declared artifactPrefix only
     // engages when topicNo resolves, and topicNo resolves only through a

@@ -111,7 +111,9 @@ node --import tsx/esm /path/to/docwright/scripts/pack-check.ts <packs-root>
 ```
 
 It runs the real loader gate (manifest, param invariants, regex compilability,
-prompt slot presence, language coverage) and then validates every pack's
+prompt slot presence, language coverage, consumes-cycle check across the
+checked roots — a `consumes` loop is a red failure, because a looped chain can
+never be rooted) and then validates every pack's
 golden sample per language through the real schema + rules, printing a health
 sheet (rule inventory, severity distribution, param table). Exit 0 = green.
 Any red means fix now: the message carries the rule id and the fix hint.

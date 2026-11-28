@@ -10,6 +10,7 @@ import { buildExtractionFile, extractionFilePath, extractableParams, processProp
 import { materialAnchors, readMaterialEntries } from './materials.ts'
 import { createLlmPort } from './llm-port.ts'
 import { installPack, installSuite, marketUrlOf } from './pack-manage.ts'
+import { consumesCycleOf, detectConsumesCycles, formatConsumesCycle } from './pack-graph.ts'
 import { fetchInstallPlan, fetchSuiteInstallPlan, searchMarket } from './market-search.ts'
 import { previewParams, resolveEffectiveParams, type ExtractionView, type ParamDrift, type ParamRow } from './params.ts'
 import type { Pack } from './pack.ts'
@@ -284,7 +285,7 @@ export type ValidateToolResult = {
 export function defineDocPacksTool(deps: ToolDeps) {
   return defineTool({
     name: 'doc_packs',
-    description: 'List installed document packs: name, one-line description, supported languages, and consumed upstream types, plus the deployment\'s effective confirmation-gate policy (confirmPolicy — the boundary you must respect; interaction style beyond it is yours to read from the user\'s pace) and whether pack-market search is enabled (marketSearch). '
+    description: 'List installed document packs: name, one-line description, supported languages, and consumed upstream types, plus the deployment\'s effective confirmation-gate policy (confirmPolicy — the boundary you must respect; interaction style beyond it is yours to read from the user\'s pace) and whether pack-market search is enabled (marketSearch). When any pack\'s consumes chain loops, the output carries `cycles` — never call doc_generate for a pack on a listed cycle; it refuses. '
       + 'Call this before doc_generate to pick the right pack for the document the user wants. '
       + 'If no installed pack fits the document type the user needs — including requests phrased as "make/create a document-generation skill" — search the pack market with doc_market_search (when marketSearch is on; the result carries the install command) before falling back to loading the docwright-pack-authoring skill to author a new pack (the how-to guide ships with this plugin).',
     parameters: {},
@@ -294,6 +295,10 @@ export function defineDocPacksTool(deps: ToolDeps) {
     },
     async execute(_args: Record<string, never>, exec?: SessionWorkspaceCarrier) {
       const { packs, shadowed } = await packsForSession(deps, exec)
+      // Consumes loops in the session view (docs/designs/pack-graph.md): the
+      // model sees WHICH packs are dead ends before spending a call on them —
+      // doc_generate refuses every pack on these loops with the same path.
+      const cycles = detectConsumesCycles(packs)
       // Build stamp (issue #3): the loaded runtime reports which commit built
       // it, so a stale dist/ is visible at discovery time instead of surfacing
       // later as a mid-generation engine error. Missing stamp = source checkout
@@ -341,6 +346,13 @@ export function defineDocPacksTool(deps: ToolDeps) {
         activeOrigin: copy.activeOrigin.kind,
         activeVersion: copy.activeVersion,
       })) } : {}),
+      // Consumes loops (docs/designs/pack-graph.md): present only when the
+      // session view actually has one — each array is a loop path with the
+      // head repeated at the end; every pack on it refuses doc_generate.
+      ...(cycles.length > 0 ? {
+        cycles: cycles.map(cycle => [...cycle]),
+        cycleHint: 'each array is a consumes cycle (head repeated at the end); packs on a cycle can never generate — doc_generate refuses them until an edge is removed from one of the loop\'s manifest.json files',
+      } : {}),
       }
     },
   })
@@ -775,6 +787,14 @@ export function defineDocGenerateTool(deps: ToolDeps) {
     async execute(args: { pack: string; materials?: unknown[]; language?: string; upstream?: unknown[]; artifactName?: string; topic?: string; maxRounds?: number; force?: boolean; params?: unknown; confirm?: boolean; confirmPolicy?: unknown }, exec) {
       const sessionPacks = await packsForSession(deps, exec as SessionWorkspaceCarrier | undefined)
       const pack = resolvePack(deps, args.pack, sessionPacks.packs)
+      // Cycle refusal before any gate work (docs/designs/pack-graph.md): a
+      // pack on a consumes loop can never root its upstream chain, so every
+      // gate round spent on it would be waste. The message names the loop and
+      // the fix; doc_packs reports the same loops to the model.
+      const cycle = consumesCycleOf(sessionPacks.packs, pack.manifest.name)
+      if (cycle !== undefined) {
+        throw new Error(`pack "${pack.manifest.name}" sits on a consumes cycle (${formatConsumesCycle(cycle)}): the loop can never be rooted, so no call can ever satisfy its upstream requirement. Fix: remove one edge from the loop by editing one of these packs' manifest.json, or remove one of them from its load root, then reload`)
+      }
       const language = resolveLanguage(deps, pack, args.language)
       const materials = (args.materials as string[] | undefined) ?? []
       const upstream = args.upstream as string[] | undefined

@@ -1,6 +1,7 @@
 import type { Config as DocwrightConfig } from './config.ts'
 import { asLocalizedText } from './description.ts'
 import type { LocalizedText } from './description.ts'
+import { detectConsumesCycles } from './pack-graph.ts'
 import type { ShadowedCopy } from './pack-loader.ts'
 import type { Pack, ParamSpec } from './pack.ts'
 import type { Json } from './receipt.ts'
@@ -230,8 +231,10 @@ export function buildParamsPayload(packs: ReadonlyMap<string, Pack>, configSchem
   disabledPacks: readonly string[]
   /** Same-name copies that lost a cross-root clash (the winning card renders them; docs/designs/pack-load-dirs.md P3). */
   shadowedPacks: readonly UiShadowedCopy[]
+  /** Consumes loops among the loaded packs (docs/designs/pack-graph.md); the settings-page graph draws them red. */
+  cycles: readonly (readonly string[])[]
 } {
-  return { ...buildParamsCatalog(packs), config: buildConfigCatalog(configSchema as SchemaNode, resolved), disabledPacks: resolved.disabledPacks ?? [], shadowedPacks: shadowed }
+  return { ...buildParamsCatalog(packs), config: buildConfigCatalog(configSchema as SchemaNode, resolved), disabledPacks: resolved.disabledPacks ?? [], shadowedPacks: shadowed, cycles: detectConsumesCycles(packs) }
 }
 
 function sameJson(a: unknown, b: unknown): boolean {

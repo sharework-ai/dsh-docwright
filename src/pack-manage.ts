@@ -25,6 +25,7 @@ import type { Dirent } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { CodedError } from './coded-error.ts'
+import { detectConsumesCycles, formatConsumesCycle } from './pack-graph.ts'
 import { scanManifestVersions, workspacePackRoots } from './pack-sources.ts'
 import type { Pack } from './pack.ts'
 
@@ -603,6 +604,31 @@ export function resolveInstallClosure(index: MarketIndex, requested: string, ins
 }
 
 /**
+ * The install-time cycle gate (docs/designs/pack-graph.md): simulate the pack
+ * set AFTER the closure lands (installed packs; closure entries win same-name
+ * clashes, since installing updates them) and refuse when the resulting
+ * consumes graph contains a loop through any closure member. A pre-existing
+ * loop the install does not touch is the load path's finding, not this
+ * install's fault — only loops the landing itself creates block here, before
+ * anything is written.
+ */
+function assertNoInstallCycle(installed: ReadonlyMap<string, Pack>, closure: readonly MarketIndexEntry[]): void {
+  const simulated = new Map<string, Pack>()
+  for (const [name, pack] of installed) {
+    simulated.set(name, { manifest: { name, consumes: pack.manifest.consumes } } as never as Pack)
+  }
+  for (const entry of closure) {
+    simulated.set(entry.name, { manifest: { name: entry.name, consumes: consumesOf(entry) } } as never as Pack)
+  }
+  const landing = new Set(closure.map(entry => entry.name))
+  for (const cycle of detectConsumesCycles(simulated)) {
+    if (cycle.some(name => landing.has(name))) {
+      throw new CodedError('consumesCycle', `installing would create a consumes cycle (${formatConsumesCycle(cycle)}): a cyclic chain can never be rooted, so these packs could never generate; nothing was written. Fix: publish a corrected version of one of these packs with the loop edge removed from its manifest, then install again`, { params: { cycle: formatConsumesCycle(cycle) } })
+    }
+  }
+}
+
+/**
  * Install a pack from the market into the packsDir (the doc_market_install
  * lane): the CONSUMES CLOSURE is the unit — the requested pack plus its
  * transitive upstreams land behind one caller-owned confirmation gate, then
@@ -636,6 +662,7 @@ export async function installPack(deps: {
     throw new CodedError('marketUnreachable', `could not reach the pack market at ${deps.marketUrl} (${(error as Error).message}); nothing was written`, { params: { url: deps.marketUrl }, detail: (error as Error).message })
   }
   const closure = resolveInstallClosure(index, name, new Set(deps.packs.keys()))
+  assertNoInstallCycle(deps.packs, closure)
   const packsDir = deps.packsDir
   const outcomes = await landClosure({ ...deps, packsDir }, closure, name)
   return { installed: outcomes }
@@ -920,6 +947,7 @@ export async function installSuite(deps: {
   const detail = await fetchSuiteDetail(deps.marketUrl, suite, deps.fetchImpl ?? fetch)
   if (detail === null || detail.members.length === 0) throw suiteAbsentError(suite, deps.marketUrl)
   const closure = resolveSuiteInstallClosure(index, detail, new Set(deps.packs.keys()))
+  assertNoInstallCycle(deps.packs, closure)
   const installed = await landClosure({ ...deps, packsDir: deps.packsDir }, closure, suite)
   // Record the suite locally (packsDir/suites.json): members that actually
   // landed with their landed versions.

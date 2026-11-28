@@ -7,6 +7,7 @@ import { Config, type Config as DocwrightConfig } from './config.ts'
 import { mountParamsRoutes, type ConnectionLike, type WebServerLike, type WriteChannels } from './http.ts'
 import { loadPackSet, type PackRootSpec, type ShadowedCopy } from './pack-loader.ts'
 import type { Pack } from './pack.ts'
+import { detectConsumesCycles, formatConsumesCycle } from './pack-graph.ts'
 import { applyDisabled, resolvePacksDir, workspacePackRoots } from './pack-sources.ts'
 import { buildParamsPayload } from './params-rpc.ts'
 import { checkPackUpdates, checkSuiteStatus, deletePack, deleteSuite, installPack, installSuite, marketUrlOf, readSuiteRecord, setPackDisabled, updatePack, updateSuite } from './pack-manage.ts'
@@ -96,7 +97,17 @@ export async function registerTools(ctx: Context, config: DocwrightConfig, built
       const suites = await readSuiteRecord(installDir)
       const membersOf = (name: string): readonly string[] | undefined =>
         suites.find(s => s.name === name)?.members.map(m => m.name)
-      return new Map(applyDisabled(set.packs, config.disabledPacks, membersOf))
+      const loaded = new Map(applyDisabled(set.packs, config.disabledPacks, membersOf))
+      // Consumes loops do NOT fail the load (docs/designs/pack-graph.md):
+      // only the looped packs are dead — bricking the whole plugin would also
+      // take down the settings page that shows the loop. The warning is the
+      // operator's signal; the payload carries the loops for the graph, and
+      // doc_generate refuses every pack on one with the same path.
+      const cycles = detectConsumesCycles(loaded)
+      if (cycles.length > 0) {
+        console.warn(`[docwright] consumes cycle(s) among loaded packs: ${cycles.map(formatConsumesCycle).join('; ')} — packs on a cycle can never generate (doc_generate refuses them; the settings-page pack graph draws the loop red)`)
+      }
+      return loaded
     })
   // Legacy-signature shim: the install lane and older callers pass
   // (builtinRoot, { extra: [packsDir] }); canonical roots resolve the same tiers.

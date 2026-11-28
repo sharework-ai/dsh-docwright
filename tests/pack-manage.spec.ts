@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -618,6 +618,23 @@ describe('installPack', () => {
     expect(out.installed).toEqual([])
     // 'ghost' is neither local nor listed: the closure fails naming it.
     await expect(installPack(fx.deps, 'ghost')).rejects.toThrow(/needs "ghost".*neither listed on the market nor installed/)
+  })
+
+  it('refuses an install whose closure would close a consumes cycle (nothing lands)', async () => {
+    const fx = await managedFixture()
+    marketStack.push(fx)
+    const loopDir = await packFixtureConsuming(await mkdtemp(join(tmpdir(), 'docwright-market-')), 'loop', '1', ['loopback'])
+    const loopbackDir = await packFixtureConsuming(await mkdtemp(join(tmpdir(), 'docwright-market-')), 'loopback', '1', ['loop'])
+    // The market index rows carry the consumes edges (the fixture does not read the fixture dirs' manifests).
+    const market = await marketServer([{ name: 'loop', version: '1', dir: loopDir, consumes: ['loopback'] }, { name: 'loopback', version: '1', dir: loopbackDir, consumes: ['loop'] }])
+    fx.deps.marketUrl = market.url
+    const error = await installPack(fx.deps, 'loop').then(() => null, (cause: unknown) => cause as { code?: string; message: string })
+    expect(error?.code).toBe('consumesCycle')
+    expect(error?.message).toContain('loop → loopback → loop')
+    expect(error?.message).toMatch(/nothing was written/)
+    // Nothing landed: not on disk, not in the live map.
+    expect(fx.deps.packs.has('loop')).toBe(false)
+    await expect(stat(join(fx.packsDir, 'loop'))).rejects.toThrow()
   })
 
   it('installs the consumes closure: one call lands the whole chain, upstreams first', async () => {
