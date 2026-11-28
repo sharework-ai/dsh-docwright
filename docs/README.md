@@ -12,7 +12,7 @@
 | [04-generation-loop.md](guide/04-generation-loop.md) | 生成闭环：生成、校验、修复循环与终止行为 |
 | [05-receipts.md](guide/05-receipts.md) | 回执与复用：回执内容、复验与 seal |
 | [06-params.md](guide/06-params.md) | 参数与确认门：参数来源、确认流程与沿链继承 |
-| [07-chains.md](guide/07-chains.md) | 场景链：COSMIC 六包链路、topic 目录、按功能扇出与覆盖对账 |
+| [07-chains.md](guide/07-chains.md) | 场景链：COSMIC 六包链路、topic 目录、按功能扇出与覆盖对账、包关系图谱与循环依赖 |
 | [08-packs.md](guide/08-packs.md) | 包结构与包契约：各文件职责、加载期不变量、作用域与复用 |
 | [09-pack-authoring.md](guide/09-pack-authoring.md) | 包作者指南：九阶段流程、函数规则写法、pack:check、本地安装 |
 | [10-market.md](guide/10-market.md) | 市场发现与安装：两个市场工具、三层发现顺序、套件 |
@@ -24,7 +24,7 @@
 机制事实源。各文档记录一项设计的语义、验收标准与已否决备选，正文以实现后的现状视角书写：
 
 - [docwright-mvp.md](designs/docwright-mvp.md) — 功能说明书：工具语义、闭环与回执细节、插件与包的职责边界。
-- 其余文档按主题拆分：包发现（capability-discovery）、收敛检测（convergence-detection）、参数对象模型与链契约（param-object-model、params-and-chain-contract、dynamic-parameters、function-rule-context）、作用域与上下文链头（cosmic-context）、场景链（scenario-chains）、包工坊（pack-authoring）、套件（pack-suites）、参数界面（param-management-ui）、产品管理场景实证（pm-scenario）。
+- 其余文档按主题拆分：包发现（capability-discovery）、收敛检测（convergence-detection）、参数对象模型与链契约（param-object-model、params-and-chain-contract、dynamic-parameters、function-rule-context）、作用域与上下文链头（cosmic-context）、场景链（scenario-chains）、包工坊（pack-authoring）、套件（pack-suites）、参数界面（param-management-ui）、包关系图谱与循环依赖（pack-graph）、产品管理场景实证（pm-scenario）。
 
 设计与使用文档冲突时以 designs/ 为准，并回修 guide。
 

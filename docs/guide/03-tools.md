@@ -6,7 +6,7 @@ docwright 向模型注册七个工具。前五个是文档工具，市场相关�
 
 ## doc_packs
 
-零参数发现工具，返回已安装 pack 的清单：`[{ name, version, description, languages, consumes, params }]`。`params` 逐参数给出类型、描述、可选默认值与 `required`/`confirm`/`overridable`/`extractable` 标志。
+零参数发现工具，返回已安装 pack 的清单：`[{ name, version, description, languages, consumes, params }]`。`params` 逐参数给出类型、描述、可选默认值与 `required`/`confirm`/`overridable`/`extractable` 标志。已装包中存在 consumes 环时，输出附加 `cycles`（每项一条环路径，头尾重复，如 `["a", "b", "a"]`）与一句说明——环上的包永远无法生成，看到 `cycles` 就不要对环上的包发起 `doc_generate`（工具会直接拒绝并点名环路径，见第 7 章）。
 
 `doc_generate` 与 `doc_validate` 的工具描述内置静态提示，引导先调用 `doc_packs` 了解可用 pack；`doc_generate` 收到未知 pack 名报错时也会给出同样的提示与可用清单。工具描述不随 pack 集合变化，模型通过调用该工具拉取当前能力，而不是靠描述文本被动同步。
 

@@ -51,7 +51,7 @@ docwright 的差异化就在"内容合格性"这一层，由三件事组成：
 
 ### 3.0 工具 `doc_packs` — 能力发现（拉式）
 
-零参数工具，返回已装载 pack 注册表 `[{ name, version, description, languages, consumes }]`。`doc_generate`/`doc_validate` 的描述与 `pack` 参数描述内置静态邀请（先调 `doc_packs`）；未知 pack 报错同时给出 `doc_packs` 提示与可用清单——模型跳过发现时由此自愈。工具描述不随 pack 集合变化（拉式渐进披露，见 docs/designs/capability-discovery.md）。
+零参数工具，返回已装载 pack 注册表 `[{ name, version, description, languages, consumes }]`。会话视图存在 consumes 环时输出附加 `cycles`（每项是一条环路径，头尾重复）与一句 `cycleHint`——环上的 pack 永远无法生成，模型在发起调用前就能看到死路。`doc_generate`/`doc_validate` 的描述与 `pack` 参数描述内置静态邀请（先调 `doc_packs`）；未知 pack 报错同时给出 `doc_packs` 提示与可用清单——模型跳过发现时由此自愈。工具描述不随 pack 集合变化（拉式渐进披露，见 docs/designs/capability-discovery.md）。
 
 ### 3.1 工具 `doc_generate` — 闭环生成
 
@@ -127,7 +127,7 @@ sidecar 文件 `<产物名>.receipt.json` 与产物同目录；同时内联在�
 
 ### 3.5 链式消费（`consumes`）
 
-pack 的 `manifest.consumes` 声明其消费的上游产物类型（根 pack 为 `[]`）。`doc_generate` 对每个 `upstream` 引用强制校验，任一不过即报错：
+pack 的 `manifest.consumes` 声明其消费的上游产物类型（根 pack 为 `[]`）。pack 的 consumes 链成环时（A 消费 B、B 又消费 A），链永远找不到起点，环上的 pack 无法生成：`doc_generate` 在进入确认门之前直接拒绝并点名环路径；环的检查点与界面展示见 docs/designs/pack-graph.md。`doc_generate` 对每个 `upstream` 引用强制校验，任一不过即报错：
 
 1. 文件可读且为合法 JSON；
 2. 存在 sidecar 回执（没有就要求先用 doc_generate 生成）；

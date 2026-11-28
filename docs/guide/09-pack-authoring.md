@@ -88,7 +88,7 @@ export const rules = [
 
 ## pack:check 校验
 
-`pack:check` 是包作者的日常校验命令，跑真实的装载期校验（manifest、参数不变量、正则可编译性、prompt 槽位、语言覆盖），再用真实的校验服务逐语言验证 golden 样本，输出健康清单（规则清单、严重度分布、参数表）：
+`pack:check` 是包作者的日常校验命令，跑真实的装载期校验（manifest、参数不变量、正则可编译性、prompt 槽位、语言覆盖、**consumes 环检查**——本次校验的包集合里 A 消费 B、B 又消费 A 这样的环算一条红，成环的链永远找不到起点，上不了市场），再用真实的校验服务逐语言验证 golden 样本，输出健康清单（规则清单、严重度分布、参数表）：
 
 ```sh
 pnpm run pack:check -- <packs-root>                # 校验一个包目录
