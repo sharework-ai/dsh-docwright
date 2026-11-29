@@ -634,9 +634,10 @@ name. Two consequences to design around:
   mechanism works, the inputs defeat it.
 - **Materialize self-composed inputs once, in a stable file.** The primary
   pattern needs no protocol at all: the consuming model composes the
-  system-level material on the first generation — a project profile: system
-  intro, module breakdown, roles, third-party systems; never requirement
-  text, which belongs to the topic stages — writes it into the
+  system-level material on the first generation — a project profile mirroring the
+  context schema's fields (project name, background, system overview,
+  module tree, roles, third-party systems, ID conventions, design
+  principles); never requirement text, which belongs to the topic stages — writes it into the
   pack's materials root (references/ for a workspace pack, input/ for a
   topic stage) under a FIXED name, and passes that ref on every call —
   verbatim anchors then match, and re-runs skip like any other pack.
