@@ -548,6 +548,40 @@ shape; no validation semantics.
   for members everywhere (session tools and settings page alike), so member
   fixes ship by publishing the pack AND bumping the suite through review.
 
+### Submitting to the pack market
+
+Publishing is a submission pipeline, and review is a SEPARATE step owned by a
+human reviewer — submit the pack, report the queue result, and stop there;
+never merge submission and approval into one action on the author's behalf.
+
+Channels (both drive the same REST; pick by environment):
+
+- Browser: `<market>/submit.html` — upload the `.tgz`, watch the live
+  machine-verification report; `/account.html` registers, sets the password,
+  and — REQUIRED before any submission (403 otherwise) — the publisher org.
+- CLI (from the market repository checkout): `scripts/submit-pack.mjs
+  <archive.tgz> --author <display-name> --tags <a,b> --license <SPDX>` with
+  `MARKET_URL` / `MARKET_EMAIL` / `MARKET_PASSWORD` in the environment
+  (credentials travel env-only, never stored). Which market you hit follows
+  the deployment's `marketUrl` config (dev instance vs production).
+
+Packing: `tar czf <name>.tgz -C <packs-root> <name>/` — the archive top
+level is the pack directory itself (a bare manifest.json at the archive
+root also verifies). Size cap 50 MB.
+
+Machine rules the server enforces (fail loud, from docs/features.md in the
+market repository): same-name pending submission is rejected (one at a
+time); `(name, version)` is unique across ALL history — deleting a pack
+does NOT release it; updates require the ORIGINAL author account, a
+strictly increasing semver, and a content change (a pure version bump is
+rejected); `tags` are required (comma-separated whitelist). Green
+`pack:check` output is the entry ticket — the server runs docwright's own
+checker and nothing enters the review queue without it.
+
+After approval the pack is live and installable (`doc_market_install`,
+`install.mjs`, or the settings page). Suite members additionally ship by
+publishing the pack AND bumping the suite through review.
+
 ## Final gate (every box checked)
 
 - [ ] `pack:check` green on the pack directory (all languages)
