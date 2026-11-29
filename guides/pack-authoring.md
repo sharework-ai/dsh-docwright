@@ -632,6 +632,15 @@ name. Two consequences to design around:
   pack's materials from each new requirement's wording, the verbatim hash
   never matches and the pack degenerates into regenerate-every-time — the
   mechanism works, the inputs defeat it.
+- **Materialize self-composed inputs once, in a stable file.** The primary
+  pattern needs no protocol at all: the consuming model composes the
+  project-level material on the first generation, writes it into the
+  pack's materials root (references/ for a workspace pack, input/ for a
+  topic stage) under a FIXED name, and passes that ref on every call —
+  verbatim anchors then match, and re-runs skip like any other pack.
+  The engine's no-inputs protocol (omit materials → serve the current
+  green artifact or refuse) remains the fallback for calls that ignore
+  this convention.
 - **The skip is an engine protocol, not pack prose.** For a workspace-scope
   reuse head, omitting materials means "the user specified no input": the engine serves the
   pack's current green artifact as-is (identity, version, ruleset snapshot,
