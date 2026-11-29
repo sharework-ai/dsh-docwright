@@ -64,6 +64,16 @@ describe('doc_packs tool', () => {
     expect(plan2.dir!.endsWith('cosmic-plan')).toBe(true)
   })
 
+  it('marks engine-named packs with artifactPrefix on the row (never pass artifactName for them)', async () => {
+    const deps = await makeDeps()
+    const tool = defineDocPacksTool(deps)
+    const listing = await tool.execute({} as never, { signal } as never) as { packs: Array<{ name: string; artifactPrefix?: string }> }
+    const plan = listing.packs.find(p => p.name === 'cosmic-plan')!
+    expect(plan.artifactPrefix).toBe('PLAN')
+    const context = listing.packs.find(p => p.name === 'cosmic-context')!
+    expect(context.artifactPrefix).toBeUndefined()
+  })
+
   it('renders its value as text content', async () => {
     const deps = await makeDeps()
     const tool = defineDocPacksTool(deps)
