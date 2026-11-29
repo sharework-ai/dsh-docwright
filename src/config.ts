@@ -121,6 +121,6 @@ export const Config: z<Config> = z.object({
     }).extra('description', bi('Severity weights for the built-in default convergence score', '内置默认收敛评分的严重度权重')),
   }).extra('description', bi('Repair-loop convergence tuning (termination is early-exit only; green stays 0 errors)', '修复循环收敛调参（只影响提前终止；green 仍是 0 error）')),
   maxRoundsCeiling: z.number().default(DEFAULT_MAX_ROUNDS_CEILING).extra('description', bi('Absolute round cap for doc_generate; tool args and pack defaults clamp to it (default: 10)', '生成文档的绝对轮数上限，工具入参与 pack 缺省都不能超过它（默认：10）')),
-  provider: z.string().extra('description', bi('Provider route name in the host LLM composition (e.g. deepseek-official); required at the first generate call', '宿主 LLM 组合中的 provider 路由名（如 deepseek-official）；首次生成调用前必须配置')),
-  model: z.string().extra('description', bi('Model name for generation; required at the first generate call', '生成文档使用的模型名；首次生成调用前必须配置')),
+  provider: z.string().extra('description', bi('Provider route name in the host LLM composition (e.g. deepseek-official); required at the first generate call. In a session, doc_set_route sets it behind a user confirmation; here or in the Docwright settings panel works too', '宿主 LLM 组合中的 provider 路由名（如 deepseek-official）；首次生成调用前必须配置。会话中可用 doc_set_route 在用户确认后写入；此处或 Docwright 设置面板填写也可以')),
+  model: z.string().extra('description', bi('Model name for generation; required at the first generate call. In a session, doc_set_route sets it behind a user confirmation; here or in the Docwright settings panel works too', '生成文档使用的模型名；首次生成调用前必须配置。会话中可用 doc_set_route 在用户确认后写入；此处或 Docwright 设置面板填写也可以')),
 })

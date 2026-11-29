@@ -113,7 +113,8 @@ describe('doc_generate tool', () => {
     const tool = defineDocGenerateTool(deps)
     const routed = { ...deps, config: { ...(deps.config as Record<string, unknown>), provider: 'p', model: 'm' } }
     await seedContext(routed)
-    await expect(tool.execute({ pack: 'cosmic-plan', topic: 'topic-a', materials: ['#!inline\nx'], upstream: ['context/context.json'], params: { cfpTotal: { value: 70, downFactor: 0.9, upFactor: 1.2 } }, confirm: true } as never, { signal } as never)).rejects.toThrow(/provider and model/)
+    await expect(tool.execute({ pack: 'cosmic-plan', topic: 'topic-a', materials: ['#!inline\nx'], upstream: ['context/context.json'], params: { cfpTotal: { value: 70, downFactor: 0.9, upFactor: 1.2 } }, confirm: true } as never, { signal } as never)).rejects.toThrow(/no LLM route/)
+    await expect(tool.execute({ pack: 'cosmic-plan', topic: 'topic-a', materials: ['#!inline\nx'], upstream: ['context/context.json'], params: { cfpTotal: { value: 70, downFactor: 0.9, upFactor: 1.2 } }, confirm: true } as never, { signal } as never)).rejects.toThrow(/doc_set_route/)
   })
 })
 
