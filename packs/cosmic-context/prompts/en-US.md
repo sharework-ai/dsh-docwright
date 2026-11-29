@@ -31,7 +31,16 @@ You are a senior software architecture analyst. From the materials below, produc
 
 ## Material boundary
 
-This pack's input should be a SYSTEM-LEVEL PROFILE: a system intro, the module breakdown (with level depth), roles, third-party systems, ID conventions, design principles. If the materials are a requirement description (what this iteration ships, how many function points, how it is accepted), extract only the system-level facts from it — requirement-specific content is NOT part of the project context; the downstream plan/req stages own it. System-level facts the materials do not cover are assumed by convention and registered in `assumptions`.
+This pack's input should be a SYSTEM-LEVEL PROFILE whose contents mirror the output fields one to one:
+
+- the **project name**; the **business background** (the domain the project serves and the problem it solves); the **system overview** (what the system does at a high level);
+- the **module breakdown**: each module's name, code, responsibility, optional code location; the tree's level depth (1-3);
+- **roles**: person / organization / system, each with a responsibility note;
+- **third-party systems**: what each one is, and how this system interacts with it;
+- the **per-level module ID conventions** (numeric ordinals or abbreviation codes);
+- **design principles**.
+
+If the materials are a requirement description (what this iteration ships, how many function points, how it is accepted), extract only the system-level facts from it — requirement-specific content is NOT part of the project context; the downstream plan/req stages own it. System-level facts the materials do not cover are assumed by convention and registered in `assumptions`.
 
 ## Input materials
 
