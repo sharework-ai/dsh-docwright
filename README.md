@@ -28,6 +28,8 @@ You get an all-green receipt in seconds — zero LLM calls. This is the determin
 
 Zero-arg discovery tool: lists installed packs as `[{ name, version, description, languages, consumes, params }]` (params = the pack's declared tunables with type, description, optional default, and the `required`/`confirm`/`overridable`/`extractable` flags). When any pack's consumes chain loops, the output carries `cycles` (each entry a loop path with the head repeated) — never call `doc_generate` for a pack on a listed cycle; the tool refuses. The model-facing descriptions of `doc_generate`/`doc_validate` carry a static invitation to call `doc_packs` first; unknown-pack errors also point there. Descriptions never change with the pack set (pull-based progressive disclosure).
 
+The result also carries `llm` — the provider/model route every generation rides on: `configured` plus `provider`/`model` when set, `activeProviders` (the routes this host actually serves), and — when the route is missing — the fix channels; when the configured provider has dropped off the host, a `warning`. `doc_generate` refuses without a route, so the model settles it BEFORE the first generate and tells the user in advance what will be configured and that a confirmation will appear (an unannounced approval reads as untrustworthy).
+
 ### `doc_generate`
 
 | Parameter | Type | Notes |
@@ -68,6 +70,10 @@ Chained packs accept an optional `upstream` string[] (the same paths used at gen
 ### `doc_chain_status`
 
 Per-function fan-out accounting — deterministic, no LLM. Pass `plan` (workspace-relative path to a green plan artifact); the tool walks the consuming stages via each pack's `consumes`, scans the output root for green per-function artifacts, and returns the coverage matrix: which plan functions have artifacts at which stage, per-stage `{ covered, total }` counts, and any `orphaned` green artifacts whose funcId matches no plan function. Run it before presenting a fan-out chain as complete.
+
+### `doc_set_route`
+
+Sets or changes the LLM route (`config.provider` / `config.model`) behind the same confirmation grammar as `doc_market_install`: the first call (no `confirm`) validates the provider against this host's active routes and the model against the provider's catalog (best effort, hard timeout), then returns a `pendingConfirmation` table (old → new route, billing note, target profile patch, immediate effect); the confirmed call writes the profile patch through the HOST config editor — the same trusted channel the Docwright settings panel uses, so no agent ever hand-edits YAML outside the workspace and no sandbox escalation ever fires for a route fix. The write persists even when the plugin's re-composition briefly unregisters the tools ("unknown tool" blip): `doc_packs` (`llm.configured`) confirms the state, and the result copy says so. Use it when `doc_packs` reports `llm.configured: false`, warns about a broken route, or the user asks to switch provider/model (`docs/designs/llm-route-setup.md`).
 
 ## Configuration (cordis.yml)
 

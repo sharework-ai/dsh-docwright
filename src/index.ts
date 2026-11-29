@@ -14,7 +14,7 @@ import { checkPackUpdates, checkSuiteStatus, deletePack, deleteSuite, installPac
 import { packEntriesFromDir, packEntriesFromMarket, suiteZipBytes } from './pack-zip.ts'
 import { makeZipSync } from './pack-zip.ts'
 import { setPackParamDefault, updateConfigViaEditor, type ConfigEditorLike } from './params-writes.ts'
-import { defineDocArtifactsTool, defineDocChainStatusTool, defineDocExtractTool, defineDocGenerateTool, defineDocPacksTool, defineDocValidateTool, defineMarketInstallTool, defineMarketSearchTool } from './tools.ts'
+import { defineDocArtifactsTool, defineDocChainStatusTool, defineDocExtractTool, defineDocGenerateTool, defineDocPacksTool, defineDocSetRouteTool, defineDocValidateTool, defineMarketInstallTool, defineMarketSearchTool } from './tools.ts'
 
 /**
  * docwright — closed-loop document generation for deepseek-harness.
@@ -121,6 +121,10 @@ export async function registerTools(ctx: Context, config: DocwrightConfig, built
   const deps = { packs, config, ctx, builtinRoot, loadPacks: loadPacksConfigured }
   ctx.tools.register(defineDocPacksTool(deps))
   ctx.tools.register(defineDocGenerateTool(deps))
+  // Route self-service (src/route.ts): the deployment owns provider/model,
+  // but a fresh install has none and doc_generate refuses — the tool turns
+  // that dead end into a confirmed, host-validated profile-patch write.
+  ctx.tools.register(defineDocSetRouteTool(deps))
   ctx.tools.register(defineDocExtractTool(deps))
   ctx.tools.register(defineDocValidateTool(deps))
   ctx.tools.register(defineDocChainStatusTool(deps))
