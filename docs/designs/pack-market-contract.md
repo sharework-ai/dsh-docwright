@@ -40,6 +40,11 @@ UI 文案、市场 JSON、文档一律用这组词：不要混用 "name/标题/�
 
 纯元数据表单：`name`（kebab-case）、`version`、`description`（双语，en 必填）、**`tags: string[]`**（白名单内、至少一个）、`members: string[]`（已发布的 pack 名，去重非空）。套件没有压缩包。
 
+## 市场统计字段（服务端生成，manifest 无此字段）
+
+- `downloads: number` — **下载次数**（市场迁移 `0010_downloads.sql`）。市场 tarball 下载路由（`/tarballs/{file}`）每成功响应一次计一次；`packs.downloads` 存全版本总量，`pack_versions.downloads` 存每版本计数。随 `/api/packs`、`/api/packs/{name}`（pack 顶层 + `versions[]` 每行）与 `/api/index`（同样两处）下发；套件卡片（`/api/suites` 列表、`/api/suites/{name}`、`/api/index` 的 `suites[]`）的 `downloads` 是成员 pack 下载量之和，成员包卡片各自带自己的计数。页面取展示图的拉取带 `?preview=1` 查询参数，服务端跳过计数。
+- 插件**防御式读取**：字段缺失（老市场）或非数值一律按 0 处理（`market-search.ts` 的 `asCount`），不得打崩；市场端不依赖该字段做任何逻辑，计数失败只少记一次。
+
 ## 部署顺序与迁移追踪
 
 市场部署必须**先跑数据库迁移、再滚动新镜像**（新镜像先起、DDL 后到会出现 500 窗口）。`deploy/deploy.sh` 与 `deploy/deploy-dev.sh` 都走 `<schema>.schema_migrations` 追踪表：按文件名顺序应用未记录的迁移，应用后写记录；重复执行是安全的 no-op。生产是 `public` schema，开发是 `market_dev` schema（`PGOPTIONS=-c search_path=market_dev`）；`0000_auth_stub.sql` 在真 supabase 上跳过。
