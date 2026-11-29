@@ -645,7 +645,10 @@ name. Two consequences to design around:
   every call — never rewrite user materials to fit a profile: anchors
   compare refs and content hashes, not shapes. The engine's no-inputs
   protocol (omit materials → serve the current green artifact or refuse)
-  remains the fallback for calls that ignore this convention.
+  remains the fallback for calls that ignore this convention. The same
+  discipline governs force: a re-run/repeat request reuses via identical
+  inputs — force: true is only for artifacts that are WRONG or built on
+  changed facts, never as the default reading of "regenerate".
 - **The skip is an engine protocol, not pack prose.** For a workspace-scope
   reuse head, omitting materials means "the user specified no input": the engine serves the
   pack's current green artifact as-is (identity, version, ruleset snapshot,
