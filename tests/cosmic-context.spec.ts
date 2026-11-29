@@ -120,6 +120,54 @@ describe('cosmic-context golden sample', () => {
     const issues = validateOf(plan, 'zh-CN', plan.goldenSample, planParams(plan), { upstream: [generated] })
     expect(issues.filter(i => i.severity === 'error')).toEqual([])
   })
+
+  it('no-inputs protocol: serves the current green artifact when called with NO materials', async () => {
+    const { context } = await packs()
+    const ws = await mkdtemp(join(tmpdir(), 'docwright-ctx-ni-'))
+    const deps = {
+      packs: (await loadPacks(packsRoot, {})) as never,
+      config: { provider: 'p', model: 'm', workspaceRoot: ws, maxIterations: 3, promptTokenBudget: 60_000 } as never,
+      ctx: { llm: scriptedLlm([JSON.stringify(context.goldenSample)]) },
+    }
+    const tool = defineDocGenerateTool(deps as never)
+    await tool.execute({ pack: 'cosmic-context', materials: ['#!inline\n素材'], language: 'zh-CN', artifactName: 'context', confirm: true } as never, { signal } as never)
+    // Second call: NO materials, NO artifactName — a new requirement in the
+    // same workspace. The engine serves the current green artifact (the
+    // name-agnostic scan + ignoreMaterials), spending zero LLM.
+    const out = await tool.execute({ pack: 'cosmic-context', language: 'zh-CN', confirm: true } as never, { signal } as never) as { reused: boolean; reusedWithoutMaterials: boolean; artifactPath: string }
+    expect(out.reused).toBe(true)
+    expect(out.reusedWithoutMaterials).toBe(true)
+    expect(out.artifactPath).toContain(`${ws}/context/`)
+  })
+
+  it('no-inputs protocol: refuses with first-generation guidance when no green artifact exists', async () => {
+    const { context } = await packs()
+    const deps = {
+      packs: (await loadPacks(packsRoot, {})) as never,
+      config: { provider: 'p', model: 'm', workspaceRoot: await mkdtemp(join(tmpdir(), 'docwright-ctx-empty-')), maxIterations: 3, promptTokenBudget: 60_000 } as never,
+      ctx: { llm: scriptedLlm([JSON.stringify(context.goldenSample)]) },
+    }
+    const tool = defineDocGenerateTool(deps as never)
+    await expect(tool.execute({ pack: 'cosmic-context', language: 'zh-CN' } as never, { signal } as never))
+      .rejects.toThrow(/no materials and no green artifact exists yet[\s\S]*compose materials from the user's request/)
+  })
+
+  it('passing materials keeps verbatim content addressing: re-worded inputs regenerate', async () => {
+    const { context } = await packs()
+    const ws = await mkdtemp(join(tmpdir(), 'docwright-ctx-rew-'))
+    const deps = {
+      packs: (await loadPacks(packsRoot, {})) as never,
+      config: { provider: 'p', model: 'm', workspaceRoot: ws, maxIterations: 3, promptTokenBudget: 60_000 } as never,
+      ctx: { llm: scriptedLlm([JSON.stringify(context.goldenSample), JSON.stringify(context.goldenSample)]) },
+    }
+    const tool = defineDocGenerateTool(deps as never)
+    const first = await tool.execute({ pack: 'cosmic-context', materials: ['#!inline\n素材'], language: 'zh-CN', artifactName: 'context', confirm: true } as never, { signal } as never) as { artifactPath: string }
+    // Re-worded inline text + no addressed name: the name-agnostic scan finds
+    // the stored artifact but the verbatim hash differs, so it regenerates.
+    const second = await tool.execute({ pack: 'cosmic-context', materials: ['#!inline\n完全不同措辞的素材'], language: 'zh-CN', confirm: true } as never, { signal } as never) as { reused?: boolean; artifactPath: string }
+    expect(second.reused).toBeUndefined()
+    expect(second.artifactPath).not.toBe(first.artifactPath)
+  })
 })
 
 describe('cosmic-context mutations (guardrail-is-real)', () => {

@@ -113,10 +113,15 @@ describe('API conveniences: optional materials and artifact summary', () => {
     expect(out.summary).toEqual({})
   })
 
-  it('a pack with neither materials nor upstream fails loud with both options', async () => {
+  it('a pack with neither materials nor upstream fails loud with actionable options', async () => {
     const deps = await makeDeps()
     const gen = defineDocGenerateTool(deps as never)
-    await expect(gen.execute({ pack: 'cosmic-context', language: 'zh-CN', confirm: true } as never, { signal } as never)).rejects.toThrow(/materials must not be empty: provide at least one material reference.*or pass upstream artifacts/)
+    // A reuse chain head with neither materials nor a green artifact gets
+    // the no-inputs protocol error: it names the pack and teaches the
+    // first generation (compose materials from the user's request).
+    await expect(gen.execute({ pack: 'cosmic-context', language: 'zh-CN', confirm: true } as never, { signal } as never)).rejects.toThrow(/no materials and no green artifact exists yet[\s\S]*compose materials from the user's request/)
+    // A chained pack without upstream points at its consumed artifacts instead.
+    await expect(gen.execute({ pack: 'cosmic-context-sync', language: 'zh-CN' } as never, { signal } as never)).rejects.toThrow(/consumes upstream artifacts \[cosmic-context, cosmic-plan\]/)
   })
 
   it('generate and validate results carry the artifact summary', async () => {

@@ -212,6 +212,8 @@ export type GenerateToolResult = {
   readonly summary: ReturnType<typeof summarizeArtifact>
   /** true: a green, hash-intact artifact of this pack was reused; no generation ran (docs/designs/cosmic-context.md). */
   readonly reused?: boolean
+  /** true: the reuse came from the no-inputs protocol — the call omitted materials ("user specified no input") and the pack's current green artifact was served regardless of which inputs produced it. */
+  readonly reusedWithoutMaterials?: boolean
   /** Present under upstreamVersionPolicy: "warn" when an upstream receipt records a different pack version. */
   readonly upstreamWarnings?: string[]
   /** Fan-out progress for per-function packs: this stage's green artifacts vs the reference function set. */
@@ -291,7 +293,7 @@ export function defineDocPacksTool(deps: ToolDeps) {
       + 'The result carries `llm` — the provider/model route docwright generates with: `configured`, the `provider`/`model` in effect, and when the config is incomplete, `missing` naming the absent field(s) beside the half that is set. When llm.configured is false, doc_generate REFUSES, so settle the route BEFORE the first generate: call doc_set_route { provider, model } — the validated write is immediate (no confirmation table) and replaces both fields as a pair, completing a half-set config, and you tell the user right after which route is now in effect and how to change it. When llm.configured is true but llm carries a warning, the configured route is broken on this host — repair it the same way and report the switch. Route switches happen ONLY on user request or to repair a broken route — never for quality or cost reasons on your own initiative; propose that in conversation first. '
       + 'When any pack\'s consumes chain loops, the output carries `cycles` — never call doc_generate for a pack on a listed cycle; it refuses. '
       + 'Each pack row carries `origin` (the load tier) and, for engine-named packs, `artifactPrefix` — those packs name their artifacts <PREFIX>-<topicNo>[-<NN>] themselves: NEVER pass artifactName for a pack whose row shows artifactPrefix. '
-      + 'A workspace-scope reuse pack (origin "workspace" — a project-singleton document like a project context) holds ONE current artifact per workspace: when the user asks for a NEW requirement in the same workspace, check doc_artifacts for an existing GREEN artifact of that pack and chain from it — do NOT regenerate it by re-deriving its materials from the new requirement\'s wording (the reuse pre-check compares inputs verbatim, so re-worded inline materials can never hit and the pack would degenerate into regenerate-every-time). Generate only when no green artifact exists or the user says the underlying project facts changed. '
+      + 'A workspace-scope reuse pack (origin "workspace" — a project-singleton document like a project context) holds ONE current artifact per workspace, and reuse is input-shaped: when the user did NOT specify materials for it (the common case — a new requirement in the same workspace), call doc_generate for it WITHOUT materials and the engine serves the current green artifact as-is (reused: true, zero LLM) or refuses with guidance to compose the first-generation materials; when the user DID provide materials or says the project facts changed, pass them and verbatim content addressing decides reuse vs regenerate. Never re-derive a reuse pack\'s materials from a new requirement\'s wording — requirement-specific variation belongs to the downstream stages. '
       + 'When editing or tuning an existing pack, re-call with includeDir: true to get `dir` — the directory the ACTIVE copy loads from — and edit THAT copy; bump the version (third segment) on any content change so receipts and staleness gates can track it, and never place a same-name copy in a higher tier just to "customize" (a lagging copy silently shadows the live one). '
       + 'A shadowed row names a same-name copy another tier overrode; contentMatchesActive=false means the shadowed copy differs in CONTENT despite matching versions — a stale install shadowing (or shadowed by) the live copy; tell the user to remove or refresh the stale copy rather than generate against it. '
       + 'Call this before doc_generate to pick the right pack for the document the user wants. '
@@ -773,6 +775,7 @@ async function findReusableArtifact(
   expectedName?: string | undefined,
   upstreamAnchors?: readonly UpstreamAnchor[] | undefined,
   extracted?: ExtractionView | undefined,
+  opts?: { readonly ignoreMaterials?: boolean },
 ): Promise<{ artifactPath: string; markdownPath: string; receipt: Receipt; summary: ReturnType<typeof summarizeArtifact> } | undefined> {
   let entries
   try {
@@ -800,7 +803,12 @@ async function findReusableArtifact(
       // Input freshness: the receipt must carry a materials manifest (legacy
       // receipts certify unknown inputs) and it must equal this call's
       // canonical anchors element-wise (both sides sorted the same way).
-      if (JSON.stringify(receipt.materials) !== JSON.stringify(materialAnchors)) continue
+      // The no-inputs protocol (reuse pack + omitting materials = "the user
+      // specified no input") skips ONLY this compare: identity, version,
+      // ruleset snapshot, upstream anchors, extraction, and the content hash
+      // all still verify, so "serve the current green artifact" never serves
+      // one built by another pack version or a broken file.
+      if (opts?.ignoreMaterials !== true && JSON.stringify(receipt.materials) !== JSON.stringify(materialAnchors)) continue
       // Upstream freshness (chained packs): a regenerated upstream changes
       // its hash and invalidates every downstream reuse.
       if (!sameAnchors(receipt.upstreamHashes, upstreamAnchors)) continue
@@ -904,6 +912,7 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       + 'The result carries `materials` — the resolved absolute paths the engine anchored: treat it as the authoritative input set and verify content against THOSE files, never against your own pre-reads (under dual materials roots a session-cwd read of the same ref hits the shared dir, not the topic one that won). '
       + 'Artifacts land under the output root — <topic>/output/ when topic is given (topic-scoped packs REQUIRE topic: one work item, one topic directory — e.g. a requirement analysis, a functional design, and a technical design for the same work item share one topic), <workspace>/output/ otherwise; '
       + 'reuse: a green, unchanged artifact of a reuse pack that was generated from exactly this call\'s inputs (same materials manifest — refs and content hashes — the same ruleset content and language as the installed pack, and, for chained packs, hash-matching upstream anchors and the same addressed artifact name) is returned as-is (reused: true, zero LLM); a changed or added/dropped material, a regenerated upstream, an edited artifact, an explicit non-addressing param, or force: true rebuilds it. '
+      + 'NO-INPUTS PROTOCOL for reuse packs: omitting materials is the explicit "the user specified no input" signal — the engine then serves the pack\'s current green artifact as-is (reused: true + reusedWithoutMaterials: true, zero LLM; a new requirement in the same workspace is exactly this case) or refuses with guidance to compose the first-generation materials. Pass materials when the user DID provide them or says the project facts changed — verbatim content addressing then decides reuse vs regenerate.'
       + 'Pack-declared tunables can be overridden via params; required params (no default) must be provided. '
       + 'Packs marking params extractable (see doc_packs): run doc_extract_params on the materials FIRST — extracted values carry a verbatim material quote as provenance (confirmation-table source "extracted"); a required param the materials do not state must be asked from the user, never assumed. '
       + 'Passing params that change the upstream-recorded values — or generating a pack with confirm-flagged params whose values are not yet confirmed upstream — returns a pendingConfirmation param table first: present it to the user for approval, then re-call with confirm: true (do not self-confirm a gate the user has not seen; re-passing values identical to the upstream receipt counts as inheritance and does not gate). '
@@ -946,6 +955,10 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       }
       const language = resolveLanguage(deps, pack, args.language)
       const materials = (args.materials as string[] | undefined) ?? []
+      // Omitting materials on a reuse pack is the no-inputs protocol's
+      // explicit signal (see the reuse pre-check below) — an empty array
+      // passed explicitly carries the same meaning.
+      const materialsSpecified = materials.length > 0
       const upstream = args.upstream as string[] | undefined
       const workspaceRoot = effectiveWorkspaceRoot(exec as SessionWorkspaceCarrier | undefined, deps.config.workspaceRoot)
       const { materialsRoots, outputRoot } = resolveScopedRoots(workspaceRoot, deps.config, pack, args.topic)
@@ -1090,6 +1103,31 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       // findReusableArtifact refuses such a match, so the new value reaches
       // the confirmation gate like any other param change.
       if (pack.manifest.reuse === true && args.force !== true && !paramOverrideDrift) {
+        // The no-inputs protocol (real-session finding: a reuse pack for a
+        // project singleton regenerated on every new requirement because the
+        // model re-worded the inline materials, and verbatim hashes can never
+        // match). OMITTING materials is the model's explicit "the user
+        // specified no input for this pack": the current green artifact is
+        // served regardless of which inputs produced it — identity, version,
+        // ruleset snapshot, upstream anchors, extraction, and content hash
+        // still verify. Passing materials keeps verbatim content addressing.
+        // No materials + no green artifact is the FIRST generation: it needs
+        // composed input, so it fails loud teaching exactly that. Chain heads
+        // only: a chained reuse pack's input IS its upstream (verified
+        // above), so omitting materials there stays the normal upstream-only
+        // path with verbatim addressing untouched.
+        if (pack.manifest.consumes.length === 0 && !materialsSpecified) {
+          const current = await findReusableArtifact(outputRoot, pack, language, [], deterministicName, upstreamAnchors, extracted, { ignoreMaterials: true })
+          if (current !== undefined) {
+            return {
+              ...current,
+              reused: true,
+              reusedWithoutMaterials: true,
+              materials: [],
+            } as unknown as DocGenerateResult
+          }
+          throw new Error(`reuse pack "${pack.manifest.name}" received no materials and no green artifact exists yet — this is the first generation: compose materials from the user's request (project-level facts; requirement-specific variation belongs to the downstream stages) and pass them`)
+        }
         const reused = await findReusableArtifact(outputRoot, pack, language, materialAnchors(materialEntries), deterministicName, upstreamAnchors, extracted)
         if (reused !== undefined) return { ...reused, reused: true, materials: materialPaths } as unknown as DocGenerateResult
       }
@@ -1452,7 +1490,7 @@ type ArtifactRow = {
 export function defineDocArtifactsTool(deps: ToolDeps) {
   return defineTool({
     name: 'doc_artifacts',
-    description: 'List the artifacts under a directory (typically a topic\'s output/) with their sidecar-receipt standing: pack, pack version, green/red, language, content hash, rendered Markdown path when present, and whether the producing pack is installed. Bare JSON without a receipt is flagged — it can never pass upstream verification until doc_generate runs. Deterministic, no LLM. Use it to locate upstream paths for doc_generate when chaining onto another pack\'s outputs. For a workspace-scope reuse pack (a project-singleton document like a project context), check here BEFORE regenerating for a new requirement in the same workspace: an existing GREEN artifact is the one to chain from — re-deriving its materials from the new requirement\'s wording can never hit the reuse pre-check (inputs are compared verbatim) and just burns a generation.',
+    description: 'List the artifacts under a directory (typically a topic\'s output/) with their sidecar-receipt standing: pack, pack version, green/red, language, content hash, rendered Markdown path when present, and whether the producing pack is installed. Bare JSON without a receipt is flagged — it can never pass upstream verification until doc_generate runs. Deterministic, no LLM. Use it to locate upstream paths for doc_generate when chaining onto another pack\'s outputs. A workspace-scope reuse pack\'s one current artifact lists here like any other — the reuse/regenerate decision is made in doc_generate by passing or omitting materials.',
     parameters: {
       dir: { type: 'string', required: true, description: 'Workspace-relative directory to inventory — conventionally <topic>/output; only its top-level *.json files are listed (receipt sidecars and the generate/ assets/ subdirectories are excluded by design)' },
     },
