@@ -632,12 +632,17 @@ name. Two consequences to design around:
   pack's materials from each new requirement's wording, the verbatim hash
   never matches and the pack degenerates into regenerate-every-time — the
   mechanism works, the inputs defeat it.
-- **The skip is flow guidance, not pack prose.** The model face (doc_packs
-  and doc_artifacts descriptions) states the rule once: for a reuse pack,
-  check the existing green artifact first and chain from it; generate only
-  when none exists or the user says the underlying facts changed. Pack
-  prompts stay about the DOCUMENT; do not copy this flow into every
-  pack's prompt.
+- **The skip is an engine protocol, not pack prose.** Omitting materials on
+  a reuse pack means "the user specified no input": the engine serves the
+  pack's current green artifact as-is (identity, version, ruleset snapshot,
+  upstream anchors, extraction, and content hash all still verify) or
+  refuses — a no-green miss is the first generation, and the refusal
+  teaches the model to compose those inputs. Passing materials keeps
+  verbatim content addressing. The model face (doc_packs / doc_generate
+  descriptions) states this once; pack prompts stay about the DOCUMENT and
+  never copy the flow. Chain heads only — a chained reuse pack's input is
+  its upstream, and omitting materials there stays the normal
+  upstream-only path.
 
 ## Fan-out and aggregation pattern
 
