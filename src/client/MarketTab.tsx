@@ -2,9 +2,7 @@
  * The Plugins-page pack-market tab: the pack market embedded in place. The
  * site is anonymous-readable (catalog and tarball downloads); account
  * features keep their own Supabase session inside the frame — partitioned
- * storage, so the frame signs in separately from the standalone site. An
- * always-visible header offers the standalone escape hatch, which also
- * covers deployments where the frame is refused.
+ * storage, so the frame signs in separately from the standalone site.
  *
  * The market URL is deployment state, not a bundle constant: the tab
  * resolves it once per mount from the plugin's own params payload
@@ -15,7 +13,7 @@
  * flavors. Styling is Tailwind (styles.css; the market's accent palette with
  * host theme tokens for neutrals — same discipline as ParamsSection).
  */
-import { createElement as h, Fragment, useEffect, useRef, useState } from 'react'
+import { createElement as h, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { fetchParams, installMarketPack, installMarketSuite, ApiError } from './api.ts'
 import type { UiInstallOutcome } from './api.ts'
@@ -23,8 +21,6 @@ import { translate, zh, en } from './locales.ts'
 
 /** The published default (production market). */
 export const MARKET_URL = 'https://dm.shrwk.com/'
-
-const secondary = 'text-[var(--dsw-alias-label-secondary,inherit)]'
 
 //#region install bridge
 /**
@@ -102,16 +98,9 @@ export function MarketTab(props: { lang: 'zh' | 'en' }): ReactNode {
     return () => window.removeEventListener('message', onMessage)
   }, [marketOrigin, t])
   return h('div', { className: 'dw-root flex flex-col gap-2 min-h-[480px] h-[calc(100vh-150px)]' },
-    h('div', { className: 'flex items-baseline gap-2.5 flex-none' },
-      h('span', { className: 'font-semibold text-sm' }, t('marketTitle')),
-      // The effective market is deployment state — showing the resolved URL
-      // answers "which market am I looking at" without guessing.
-      h('span', { className: `${secondary} text-xs` }, url.replace(/\/$/, '')),
-      bridgeStatus !== null && h(Fragment, null,
-        h('span', { className: `text-xs text-[var(--color-accent,#2b7fff)]` }, bridgeStatus)),
-      h('a', { href: url, target: '_blank', rel: 'noreferrer', className: `${secondary} text-xs no-underline` }, t('openExternal'))),
+    bridgeStatus !== null ? h('div', { className: 'flex-none text-xs text-[var(--color-accent,#2b7fff)]' }, bridgeStatus) : null,
     h('iframe', { key: url, src: url, title: t('marketTitle'),
-      className: 'flex-1 w-full border-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] rounded-[var(--dsw-radius-xl,20px)] bg-[var(--dsw-alias-bg-layer-1,#fff)]', ref: frameRef }))
+      className: 'flex-1 w-full border-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] bg-[var(--dsw-alias-bg-layer-1,#fff)]', ref: frameRef }))
 }
 
 function normalizeMarketUrl(value: unknown): string | undefined {

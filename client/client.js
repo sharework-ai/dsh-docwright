@@ -13824,7 +13824,6 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			nav: "Docwright params",
 			title: "Docwright parameters",
 			marketTitle: "Docwright pack market",
-			openExternal: "Open in new window ↗",
 			zipBtn: "Download",
 			bridgeInstalling: "Installing…",
 			intro: "Maintains the parameter values defined in the plugin, suites, and packs. Parameters obtained during the conversation, from materials or user input, are not managed here.",
@@ -13951,7 +13950,6 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			nav: "Docwright 参数",
 			title: "Docwright 参数",
 			marketTitle: "Docwright pack 市场",
-			openExternal: "在新窗口打开 ↗",
 			zipBtn: "下载",
 			bridgeInstalling: "正在安装…",
 			intro: "此处维护插件、套件或包中定义的参数值，不包括那些在会话中从素材或用户输入中获得的参数。",
@@ -15016,9 +15014,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 		* The Plugins-page pack-market tab: the pack market embedded in place. The
 		* site is anonymous-readable (catalog and tarball downloads); account
 		* features keep their own Supabase session inside the frame — partitioned
-		* storage, so the frame signs in separately from the standalone site. An
-		* always-visible header offers the standalone escape hatch, which also
-		* covers deployments where the frame is refused.
+		* storage, so the frame signs in separately from the standalone site.
 		*
 		* The market URL is deployment state, not a bundle constant: the tab
 		* resolves it once per mount from the plugin's own params payload
@@ -15031,7 +15027,6 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 		*/
 		/** The published default (production market). */
 		const MARKET_URL = "https://dm.shrwk.com/";
-		const secondary = "text-[var(--dsw-alias-label-secondary,inherit)]";
 		function isMarketMessage(event, marketOrigin, frame) {
 			if (event.origin !== marketOrigin) return false;
 			if (frame === null || event.source !== frame.contentWindow) return false;
@@ -15098,16 +15093,11 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 				window.addEventListener("message", onMessage);
 				return () => window.removeEventListener("message", onMessage);
 			}, [marketOrigin, t]);
-			return (0, react.createElement)("div", { className: "dw-root flex flex-col gap-2 min-h-[480px] h-[calc(100vh-150px)]" }, (0, react.createElement)("div", { className: "flex items-baseline gap-2.5 flex-none" }, (0, react.createElement)("span", { className: "font-semibold text-sm" }, t("marketTitle")), (0, react.createElement)("span", { className: `${secondary} text-xs` }, url.replace(/\/$/, "")), bridgeStatus !== null && (0, react.createElement)(react.Fragment, null, (0, react.createElement)("span", { className: `text-xs text-[var(--color-accent,#2b7fff)]` }, bridgeStatus)), (0, react.createElement)("a", {
-				href: url,
-				target: "_blank",
-				rel: "noreferrer",
-				className: `${secondary} text-xs no-underline`
-			}, t("openExternal"))), (0, react.createElement)("iframe", {
+			return (0, react.createElement)("div", { className: "dw-root flex flex-col gap-2 min-h-[480px] h-[calc(100vh-150px)]" }, bridgeStatus !== null ? (0, react.createElement)("div", { className: "flex-none text-xs text-[var(--color-accent,#2b7fff)]" }, bridgeStatus) : null, (0, react.createElement)("iframe", {
 				key: url,
 				src: url,
 				title: t("marketTitle"),
-				className: "flex-1 w-full border-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] rounded-[var(--dsw-radius-xl,20px)] bg-[var(--dsw-alias-bg-layer-1,#fff)]",
+				className: "flex-1 w-full border-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] bg-[var(--dsw-alias-bg-layer-1,#fff)]",
 				ref: frameRef
 			}));
 		}
