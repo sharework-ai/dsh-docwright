@@ -201,7 +201,7 @@ function resolveLanguage(deps: ToolDeps, pack: Pack, language?: string): string 
 function requireRoute(deps: ToolDeps): { provider: string; model: string } {
   const status = routeStatusOf(deps.config)
   if (!status.configured) throw routeUnsetError(deps.config, deps.ctx)
-  return { provider: status.provider!, model: status.model! }
+  return { provider: status.provider, model: status.model }
 }
 
 export type GenerateToolResult = {
@@ -288,7 +288,7 @@ export function defineDocPacksTool(deps: ToolDeps) {
   return defineTool({
     name: 'doc_packs',
     description: 'List installed document packs: name, one-line description, supported languages, and consumed upstream types, plus the deployment\'s effective confirmation-gate policy (confirmPolicy — the boundary you must respect; interaction style beyond it is yours to read from the user\'s pace) and whether pack-market search is enabled (marketSearch). '
-      + 'The result carries `llm` — the provider/model route docwright generates with. When llm.configured is false, doc_generate REFUSES, so settle the route BEFORE the first generate: call doc_set_route { provider, model } — the validated write is immediate (no confirmation table), and you tell the user right after which route is now in effect and how to change it. When llm.configured is true but llm carries a warning, the configured route is broken on this host — repair it the same way and report the switch. Route switches happen ONLY on user request or to repair a broken route — never for quality or cost reasons on your own initiative; propose that in conversation first. '
+      + 'The result carries `llm` — the provider/model route docwright generates with: `configured`, the `provider`/`model` in effect, and when the config is incomplete, `missing` naming the absent field(s) beside the half that is set. When llm.configured is false, doc_generate REFUSES, so settle the route BEFORE the first generate: call doc_set_route { provider, model } — the validated write is immediate (no confirmation table) and replaces both fields as a pair, completing a half-set config, and you tell the user right after which route is now in effect and how to change it. When llm.configured is true but llm carries a warning, the configured route is broken on this host — repair it the same way and report the switch. Route switches happen ONLY on user request or to repair a broken route — never for quality or cost reasons on your own initiative; propose that in conversation first. '
       + 'When any pack\'s consumes chain loops, the output carries `cycles` — never call doc_generate for a pack on a listed cycle; it refuses. '
       + 'Each pack row carries `origin` (the load tier): when editing or tuning an existing pack, re-call with includeDir: true to get `dir` — the directory the ACTIVE copy loads from — and edit THAT copy; bump the version (third segment) on any content change so receipts and staleness gates can track it, and never place a same-name copy in a higher tier just to "customize" (a lagging copy silently shadows the live one). '
       + 'A shadowed row names a same-name copy another tier overrode; contentMatchesActive=false means the shadowed copy differs in CONTENT despite matching versions — a stale install shadowing (or shadowed by) the live copy; tell the user to remove or refresh the stale copy rather than generate against it. '
@@ -322,7 +322,7 @@ export function defineDocPacksTool(deps: ToolDeps) {
       // mid-task and scrambling for config files.
       const route = routeStatusOf(deps.config)
       const providers = activeProvidersOf(deps.ctx)
-      const routeWarning = route.configured && providers.length > 0 && !providers.includes(route.provider!)
+      const routeWarning = route.configured && providers.length > 0 && !providers.includes(route.provider)
         ? `configured provider "${route.provider}" is not among the host's active providers (${providers.join(', ')}) — doc_generate will fail until the route is corrected (doc_set_route writes the repair immediately; report the switch to the user)`
         : undefined
       return {
@@ -330,13 +330,21 @@ export function defineDocPacksTool(deps: ToolDeps) {
         marketSearch: deps.config.marketSearch !== false,
         llm: {
           configured: route.configured,
-          ...(route.configured ? { provider: route.provider, model: route.model } : {}),
+          ...(route.configured
+            ? { provider: route.provider, model: route.model }
+            : {
+                // Half-set configs surface the present half plus which field
+                // is missing — the model completes the pair in one call.
+                ...(route.provider !== undefined ? { provider: route.provider } : {}),
+                ...(route.model !== undefined ? { model: route.model } : {}),
+                ...(route.missing !== undefined && route.missing.length > 0 ? { missing: [...route.missing] } : {}),
+              }),
           ...(providers.length > 0 ? { activeProviders: providers } : {}),
           ...(routeWarning === undefined ? {} : { warning: routeWarning }),
           ...(!route.configured
             ? {
-                fix: 'call doc_set_route { provider, model } — the validated write is immediate, no confirmation table; alternatives: the user sets provider/model in the Docwright settings panel, or config.provider/config.model is added to the profile patch',
-                announce: 'write it as part of the flow, then tell the user right away which provider/model is in effect and how to change it; switch routes ONLY on user request or to repair a broken route — never for quality or cost reasons on your own initiative',
+                fix: 'call doc_set_route { provider, model } — the validated write is immediate (no confirmation table) and replaces both fields as a pair, completing a half-set config; alternatives: the user sets provider/model in the Docwright settings panel, or config.provider/config.model is added to the profile patch',
+                announce: 'write it as part of the flow (a half-set config is overwritten whole), then tell the user right away which provider/model is in effect and how to change it; switch EXISTING complete routes ONLY on user request or to repair a broken route — never for quality or cost reasons on your own initiative',
               }
             : {}),
         },
@@ -514,8 +522,8 @@ export function defineMarketInstallTool(deps: ToolDeps) {
 export function defineDocSetRouteTool(deps: ToolDeps) {
   return defineTool({
     name: 'doc_set_route',
-    description: 'Set or change the LLM route docwright generates with (config.provider / config.model). Triggers are scoped: the user asks for a switch, doc_packs reports llm.configured false (doc_generate refuses until a route exists), or llm warns the configured route is broken. NEVER switch routes on your own initiative for quality or cost reasons — if you believe a different model would serve better, ask the user in conversation first. '
-      + 'The tool validates the provider against this host\'s active providers and the model against the provider\'s catalog (best effort), then writes the profile patch immediately through the HOST config editor — the same trusted channel the Docwright settings panel uses; no manual file editing, and no confirmation table: the transparency duty is the report you give right after (state the route now in effect, and the previous one when it changed, plus that it can be changed anytime via this tool or the settings panel). '
+    description: 'Set or change the LLM route docwright generates with (config.provider / config.model). Triggers are scoped: the configuration is missing or incomplete (doc_packs reports llm.configured false, with llm.missing naming the absent field(s)), the user asks for a switch, or llm warns the configured route is broken. NEVER switch routes on your own initiative for quality or cost reasons — if you believe a different model would serve better, ask the user in conversation first. '
+      + 'The tool validates the provider against this host\'s active providers and the model against the provider\'s catalog (best effort), then writes the profile patch immediately through the HOST config editor — the same trusted channel the Docwright settings panel uses; no manual file editing, and no confirmation table. The write replaces provider and model as a PAIR: a half-set config is overwritten whole, not merged field-by-field. The transparency duty is the report you give right after (state the route now in effect, and the previous one when it changed, plus that it can be changed anytime via this tool or the settings panel). '
       + 'The write persists even if this call or a call right after it surfaces a transient reload error: the plugin re-composes with the new config, so verify with doc_packs (llm.configured true) and continue rather than retrying the write blindly.',
     parameters: {
       provider: { type: 'string', required: true, description: 'Provider route id active on this host — candidates are doc_packs\' llm.activeProviders (e.g. deepseek-official, zai-coding-cn); an unknown id is refused' },
@@ -567,7 +575,7 @@ export function defineDocSetRouteTool(deps: ToolDeps) {
           : {}),
         note: changed
           ? 'tell the user right away that the route changed and what is now in effect, and that they can change it anytime (this tool or the Docwright settings panel)'
-          : 'first-time setup wrote immediately — tell the user now which provider/model is in effect, that it is recorded in the profile patch, and that they can change it anytime (this tool or the Docwright settings panel)',
+          : 'the route was missing or incomplete and is now complete — tell the user now which provider/model is in effect, that it is recorded in the profile patch, and that they can change it anytime (this tool or the Docwright settings panel)',
         sessionNote: 'the new route applies to the NEXT doc_generate; this plugin may re-compose right after — if any call now reports "unknown tool" or a disposed error, the re-composition is still in flight: wait a moment, call doc_packs (llm.configured true), and continue',
       }
     },

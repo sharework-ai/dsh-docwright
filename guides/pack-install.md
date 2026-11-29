@@ -45,8 +45,8 @@ Call `doc_packs` to confirm the pack (and its dependencies) now appear, then con
 
 `doc_packs` also carries an `llm` section: the provider/model route docwright generates with. When `llm.configured` is **false**, `doc_generate` refuses — settle the route as part of the flow, BEFORE any generate:
 
-1. Read the candidate provider ids from `llm.activeProviders` (this host's actually-served routes) and pick the one that fits the deployment.
-2. Call `doc_set_route { provider, model }`. The tool validates the provider against this host (and the model against the provider's catalog, best effort) and writes immediately — no confirmation table appears.
+1. Read the candidate provider ids from `llm.activeProviders` (this host's actually-served routes) and pick the one that fits the deployment. When `llm` reports `missing` (a half-set config — one field present, the other absent), the same call completes it.
+2. Call `doc_set_route { provider, model }`. The tool validates the provider against this host (and the model against the provider's catalog, best effort) and writes immediately — no confirmation table appears. The write replaces BOTH fields as a pair: a half-set config is overwritten whole, not merged field-by-field.
 3. Report right after: tell the user which provider/model is now in effect, that it is recorded in the profile patch, and that they can change it anytime (this tool, or the Docwright settings panel). When the route CHANGED, say what it changed from.
 4. Continue the user's task with `doc_generate`.
 
