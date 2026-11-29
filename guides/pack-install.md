@@ -41,15 +41,15 @@ The result lists what landed (`installed: name@version` entries). The packs are 
 
 Call `doc_packs` to confirm the pack (and its dependencies) now appear, then continue the user's original task with `doc_generate`. Upstream packs the chain needs are part of the closure, so a chained scenario works right away.
 
-## First-run gate — the LLM route
+## First run — the LLM route
 
-`doc_packs` also carries an `llm` section: the provider/model route docwright generates with. When `llm.configured` is **false**, `doc_generate` refuses — settle the route BEFORE any generate, not after a failure:
+`doc_packs` also carries an `llm` section: the provider/model route docwright generates with. When `llm.configured` is **false**, `doc_generate` refuses — settle the route as part of the flow, BEFORE any generate:
 
-1. Read the candidate provider ids from `llm.activeProviders` (this host's actually-served routes).
-2. Tell the user what is missing and what you propose: "docwright 还没有配置生成模型，我准备把它配置为 `<provider>/<model>`，随后会弹出一条确认".
-3. Call `doc_set_route { provider, model }` WITHOUT confirm — it validates the provider against this host (and the model against the provider's catalog, best effort) and returns a pendingConfirmation table (old → new route, billing note, target profile patch). Present the table; only after the user approves re-call with `confirm: true`.
+1. Read the candidate provider ids from `llm.activeProviders` (this host's actually-served routes) and pick the one that fits the deployment.
+2. Call `doc_set_route { provider, model }`. First-time setup (nothing configured yet) writes immediately — no confirmation table appears. The result copy tells you what to relay: tell the user which provider/model you configured, that it is recorded in the profile patch, and that they can change it anytime (this tool, or the Docwright settings panel).
+3. Continue the user's task with `doc_generate`.
 
-Announce before you act: the whole point of the gate is that the user sees the change coming. A confirmation prompt that arrives unannounced — with no explanation of which file is touched or which model will be billed — reads as untrustworthy, and users rightly hesitate. The same applies when `llm` carries a `warning` (the configured provider is no longer active on this host): fix it the same way before generating.
+Transparency survives without a blocking prompt: the user hears what was configured right after it happens. What still gates is a route CHANGE (including fixing an `llm.warning` — the configured provider dropped off this host): the tool returns a pendingConfirmation table (old → new route, billing note, target patch file, immediate effect); present it to the user and only re-call with `confirm: true` after they approve. An approval that arrives unannounced reads as untrustworthy — the table exists so the user sees the change coming.
 
 After the confirmed write the plugin re-composes with the new route; if a call right after reports "unknown tool", the re-composition is still in flight — wait a moment, call `doc_packs` (`llm.configured` true), and continue. Alternatives outside a session: the Docwright settings panel (provider/model fields, "Save settings"), or `config.provider` / `config.model` in the profile patch (`cordis.patch.yml`) of the active profile.
 
