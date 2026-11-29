@@ -468,6 +468,9 @@ function PackCard(props: {
   const { pack, t } = props
   const [paramsOpen, setParamsOpen] = useState(false)
   const [shadowedOpen, setShadowedOpen] = useState(false)
+  // Workspace packs: the delete button only explains (the install lane never
+  // touches the session workspace) — the note renders below the button row.
+  const [deleteHintOpen, setDeleteHintOpen] = useState(false)
   // Qualified identity: org/name@version when a check has reported the
   // market's org, root-local name@version otherwise.
   const qualified = props.status?.org !== undefined ? `${props.status.org}/${pack.name}@v${pack.version}` : `${pack.name}@v${pack.version}`
@@ -510,9 +513,14 @@ function PackCard(props: {
         // Workspace-tier packs are the session's own files, not install-lane
         // copies: the delete button stays visible, but it only explains — the
         // removal happens in a session on that workspace (docs/designs/pack-load-dirs.md).
+        // The note renders BELOW this row so it cannot push buttons around.
         : pack.origin.kind === 'workspace' && props.suites.length === 0
-          ? h(WorkspaceDeleteActions, { root: `${pack.origin.root}/${pack.name}`, t })
+          ? h(Button, { size: 'sm', variant: 'ghost', onClick: () => setDeleteHintOpen(v => !v) }, t('deleteBtn'))
           : null),
+    deleteHintOpen && pack.origin.kind === 'workspace' && props.suites.length === 0
+      ? h('div', { className: `${errorText} text-xs mt-1.5 whitespace-pre-wrap` },
+        fill(t('workspaceDeleteHint'), { root: `${pack.origin.root}/${pack.name}` }))
+      : null,
     paramsOpen
       ? h('div', { className: 'mt-1.5 border-t-[0.5px] border-[var(--dsw-alias-border-l4,transparent)] pt-1.5' },
         pack.params.length === 0
@@ -623,18 +631,6 @@ function PackLaneActions(props: {
     rendered !== undefined ? h('span', { className: `${errorText} whitespace-pre-wrap` },
       rendered.text,
       rendered.detail !== undefined ? h('span', { className: `${muted} whitespace-pre-wrap` }, `\n${rendered.detail}`) : null) : null)
-}
-
-/** The delete affordance for workspace-tier packs: the button is visible so
- * the affordance is discoverable, but the install lane never touches the
- * session workspace — clicking explains where the removal actually happens
- * instead of doing anything. One click shows the note, another hides it. */
-function WorkspaceDeleteActions(props: { root: string; t: Translate }) {
-  const [open, setOpen] = useState(false)
-  const { t } = props
-  return h('span', { className: 'inline-flex gap-2 items-center flex-wrap' },
-    h(Button, { size: 'sm', variant: 'ghost', onClick: () => setOpen(v => !v) }, t('deleteBtn')),
-    open ? h('span', { className: `${errorText} text-xs whitespace-pre-wrap` }, fill(t('workspaceDeleteHint'), { root: props.root })) : null)
 }
 
 /** renderError under its real name (a local alias keeps the call sites short). */
