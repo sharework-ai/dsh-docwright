@@ -22,11 +22,12 @@ You are a senior software architecture analyst. From the materials below, produc
 
 ## Hard constraints
 
-1. Module `code` is unique across all three levels; the tree's actual maximum depth must equal `moduleLevels`.
-2. Every level in use declares its `moduleIdConventionForLevelN`.
-3. Anything not covered by the materials is assumed by common engineering practice AND registered in `assumptions` — never assume without declaring.
-4. Roles use exactly the three kinds (person/organization/system); third-party systems are listed separately, never mixed into roles.
-5. Budget parameters follow `<effective-params>` exactly.
+1. **Organize the module tree from the whole-platform perspective**: it describes the ENTIRE platform, not this requirement's slice — every business module the materials mention (even one unrelated to this requirement) belongs in the tree; when the materials cover only a single functional domain, build outward from it to the platform's other modules and register anything inferred in `assumptions`.
+2. Module `code` is unique across all three levels; the tree's actual maximum depth must equal `moduleLevels`.
+3. Every level in use declares its `moduleIdConventionForLevelN`.
+4. Anything not covered by the materials is assumed by common engineering practice AND registered in `assumptions` — never assume without declaring.
+5. Roles use exactly the three kinds (person/organization/system); third-party systems are listed separately, never mixed into roles.
+6. Budget parameters follow `<effective-params>` exactly.
 
 ## Input materials
 

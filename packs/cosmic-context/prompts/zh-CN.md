@@ -22,11 +22,12 @@
 
 ## 硬性约束
 
-1. 模块 `code` 全树（三层）唯一；树的实际最大深度必须等于 `moduleLevels`。
-2. 树用到第 N 级就必须声明 `moduleIdConventionForLevelN`。
-3. 素材未覆盖的部分按通用工程惯例假定，且必须逐条登记进 `assumptions`，不得假定而不声明。
-4. 角色只用三分类（person/organization/system）；第三方系统单独列出，不与角色混排。
-5. 预算参数以 `<effective-params>` 中的值为准。
+1. **模块树以平台全域视角组织**：它描述的是整个平台的业务全景，不是本次需求的功能切片——素材中提到的所有业务模块（含与本次需求无直接关系的）都要纳入；素材只覆盖单个功能域时，以它为核心补全平台其余模块，推定的部分登记进 `assumptions`。
+2. 模块 `code` 全树（三层）唯一；树的实际最大深度必须等于 `moduleLevels`。
+3. 树用到第 N 级就必须声明 `moduleIdConventionForLevelN`。
+4. 素材未覆盖的部分按通用工程惯例假定，且必须逐条登记进 `assumptions`，不得假定而不声明。
+5. 角色只用三分类（person/organization/system）；第三方系统单独列出，不与角色混排。
+6. 预算参数以 `<effective-params>` 中的值为准。
 
 ## 输入素材
 
