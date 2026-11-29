@@ -72,7 +72,7 @@ export interface Config {
   promptTokenBudget?: number
   /** Chained upstream pack-version mismatch: 'strict' rejects stale upstreams, 'warn' proceeds and surfaces upstreamWarnings (default strict). */
   upstreamVersionPolicy?: UpstreamVersionPolicy
-  /** Confirmation-gate policy: 'none' never gates (headless/CI; required params still fail loud), 'standard' gates on param changes or unconfirmed confirm-params (default), 'strict' gates every call that has a param table to show. Per-call tool arg overrides this. */
+  /** Confirmation-gate policy: 'none' never gates (headless/CI; required params still fail loud), 'standard' gates on param changes or unconfirmed confirm-params (default), 'strict' gates every call that has a param table to show. Per-call tool args may strengthen this but never weaken it — a deployment that wants no prompts sets none here. */
   confirmPolicy?: ConfirmPolicy
   /** Repair-loop convergence tuning (termination is early-exit only; green stays 0 errors). */
   oscillation?: OscillationConfig
@@ -107,7 +107,7 @@ export const Config: z<Config> = z.object({
   maxIterations: z.number().default(DEFAULT_MAX_ITERATIONS).extra('description', bi('Repair-loop round cap for doc_generate (default: 5)', '修复循环的轮数上限（默认：5）')),
   promptTokenBudget: z.number().default(DEFAULT_PROMPT_TOKEN_BUDGET).extra('description', bi('Rough token budget for one repair prompt; oversized materials fail loud (default: 60000)', '单次修复提示的粗略 token 预算；超长素材直接报错（默认：60000）')),
   upstreamVersionPolicy: z.union(['strict', 'warn']).default(DEFAULT_UPSTREAM_VERSION_POLICY).extra('description', bi('Policy when an upstream artifact was produced by an older pack version: strict rejects the stale upstream output (default); warn proceeds and surfaces a note', '当上游产出为旧包的输出时采取的策略。strict 拒绝过期上游输出（默认）；warn 继续并提示')),
-  confirmPolicy: z.union(['none', 'standard', 'strict']).default(DEFAULT_CONFIRM_POLICY).extra('description', bi('Confirmation policy: none never asks (for batch runs); standard asks when params change or confirm-params are unconfirmed (default); strict asks on every call that has a param table', '确认策略：none 无需确认（适合批量处理）；standard 在参数变化或有未确认参数时要求确认（默认）；strict 每次调用都需确认参数表')),
+  confirmPolicy: z.union(['none', 'standard', 'strict']).default(DEFAULT_CONFIRM_POLICY).extra('description', bi('Confirmation policy: none never asks (for batch runs); standard asks when params change or confirm-params are unconfirmed (default); strict asks on every call that has a param table; per-call tool args may strengthen this but never weaken it — a deployment that wants no prompts sets none here', '确认策略：none 无需确认（适合批量处理）；standard 在参数变化或有未确认参数时要求确认（默认）；strict 每次调用都需确认参数表。调用级参数只能收紧、不能放宽本配置——不想要确认的部署在此明确设 none')),
   oscillation: z.object({
     mode: z.union(['auto', 'score', 'fingerprint']).default('auto').extra('description', bi('auto (default): pack score if exported else the built-in default score; score forces the pack score; fingerprint uses the loose fallback only', 'auto（默认）：pack 导出了 score 就用 pack score，否则用内置默认评分；score 强制用 pack score；fingerprint 只用宽松兜底')),
     stagnantRounds: z.number().default(DEFAULT_STAGNANT_ROUNDS).extra('description', bi('Terminate after this many consecutive rounds without beating the best score', '连续这么多轮未超过最佳评分即终止')),

@@ -242,18 +242,23 @@ describe('doc_generate with an extraction file', () => {
     expect(regated.reused).toBeUndefined()
     expect(regated.pendingConfirmation).toBe(true)
     expect(regated.paramTable.find(r => r.name === 'budget')?.value).toEqual(B40)
-    // Unattended lane executes with the new value and records it as-run.
-    const none = await gen.execute({ pack: 'ex-pack', materials: ['req.md'], confirmPolicy: 'none' } as never, { signal } as never) as { receipt: Receipt }
+    // Unattended lane (deployment confirmPolicy none) executes with the new
+    // value and records it as-run — the unattended lane is a DEPLOYMENT
+    // choice, not a per-call override the model may flip.
+    deps.config.confirmPolicy = 'none'
+    const none = await gen.execute({ pack: 'ex-pack', materials: ['req.md'] } as never, { signal } as never) as { receipt: Receipt }
     expect(none.receipt.params?.budget).toEqual(B40)
   })
 
-  it('a missing required extractable param fails loud naming the extraction outcome and the suggestion', async () => {
+  it('a missing required extractable param is intercepted into the confirmation gate with the suggestion', async () => {
     const deps = await exDeps()
     const extract = await extractTool(deps)
     await extract.execute({ pack: 'ex-pack', materials: ['req.md'], extractions: { budget: { notFound: true, suggestion: B40, rationale: 'not stated anywhere' } } } as never, { signal } as never)
     const gen = defineDocGenerateTool(deps as never)
-    await expect(gen.execute({ pack: 'ex-pack', materials: ['req.md'], confirmPolicy: 'none' } as never, { signal } as never))
-      .rejects.toThrow(/extraction found no quotable value in the materials; suggested .*not stated anywhere.*pass it via params to endorse/)
+    const out = await gen.execute({ pack: 'ex-pack', materials: ['req.md'] } as never, { signal } as never) as { pendingConfirmation?: boolean; missingRequired: string[]; paramTable: Array<{ name: string; required?: boolean }> }
+    expect(out.pendingConfirmation).toBe(true)
+    expect(out.missingRequired).toEqual(['budget'])
+    expect(out.paramTable.find(r => r.name === 'budget')!.required).toBe(true)
   })
 
   it('extraction values are dropped when the materials changed since extraction (quote no longer verbatim)', async () => {

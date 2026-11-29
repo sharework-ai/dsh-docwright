@@ -385,11 +385,22 @@ describe('doc_generate: confirmation gate', () => {
     expect(out.receipt.params).toEqual({ budget: { v: 1 }, limit: 10 })
   })
 
-  it('per-call confirmPolicy "none" overrides a gating config', async () => {
-    const deps = await gateDeps({ confirmPolicy: 'strict' })
-    const tool = defineDocGenerateTool(deps as never)
-    const out = await tool.execute({ pack: 'gate-pack', materials: ['#!inline\nm'], artifactName: 'h2', params: { budget: { v: 1 }, limit: 10 }, confirmPolicy: 'none' } as never, { signal } as never) as { pendingConfirmation?: boolean }
-    expect(out.pendingConfirmation).toBeUndefined()
+  it('a per-call confirmPolicy may strengthen but never weaken the deployment policy', async () => {
+    // The deployment gate is a boundary the model must not lower call-by-call
+    // (real-session finding: a model passed confirmPolicy:'none' on a
+    // standard deployment and silently decided topic/budget for the user).
+    const standard = await gateDeps()
+    const standardTool = defineDocGenerateTool(standard as never)
+    await expect(standardTool.execute({ pack: 'gate-pack', materials: ['#!inline\nm'], artifactName: 'h', params: { budget: { v: 1 }, limit: 10 }, confirmPolicy: 'none' } as never, { signal } as never))
+      .rejects.toThrow(/weakens the deployment policy "standard".*deployment boundary/)
+    // Strengthening is fine: strict per-call gates even when the deployment is standard.
+    const strictOut = await standardTool.execute({ pack: 'gate-pack', materials: ['#!inline\nm'], artifactName: 'h3', params: { budget: { v: 1 }, limit: 10 }, confirmPolicy: 'strict' } as never, { signal } as never) as { pendingConfirmation?: boolean }
+    expect(strictOut.pendingConfirmation).toBe(true)
+    // A none deployment may be strengthened to standard, too.
+    const noneDeps = await gateDeps({ confirmPolicy: 'none' })
+    const noneTool = defineDocGenerateTool(noneDeps as never)
+    const stdOut = await noneTool.execute({ pack: 'gate-pack', materials: ['#!inline\nm'], artifactName: 'h4', params: { budget: { v: 1 }, limit: 10 }, confirmPolicy: 'standard' } as never, { signal } as never) as { pendingConfirmation?: boolean }
+    expect(stdOut.pendingConfirmation).toBe(true)
   })
 
   it('rejects an unknown confirmPolicy value loud', async () => {
