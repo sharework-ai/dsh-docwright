@@ -18,7 +18,7 @@ import { effectiveWorkspaceRoot, normalizeWindowsPath, resolveRootWithin, type S
 import { overlayWorkspaceTier, applyDisabled, resolvePacksDir } from './pack-sources.ts'
 import { readSuiteRecord } from './pack-manage.ts'
 import type { ShadowedCopy } from './pack-loader.ts'
-import { artifactHashOf, type MaterialAnchor, type Receipt, type UpstreamAnchor } from './receipt.ts'
+import { artifactHashOf, canonicalJson, type Json, type MaterialAnchor, type Receipt, type UpstreamAnchor } from './receipt.ts'
 import { severityCounts } from './issue.ts'
 
 /**
@@ -271,6 +271,8 @@ export type ValidateToolResult = {
   readonly hashMatches: boolean | null
   /** true: sidecar receipt records another pack version (stale — regenerate); false: versions match; null: no sidecar receipt. */
   readonly packVersionStale: boolean | null
+  /** true: the sidecar receipt's embedded ruleset snapshot differs from the installed pack's CURRENT snapshot despite matching versions — a stale same-version copy is in play (regenerate after fixing the copy); false: snapshots match; null: no sidecar or a pre-snapshot legacy receipt. */
+  readonly rulesetStale: boolean | null
   /** true: the green re-validation re-issued the sidecar receipt (seal) so downstream consumption can proceed. */
   readonly sealed?: boolean
   /** Best-effort artifact metrics (counts, totalCfps). */
@@ -286,6 +288,7 @@ export function defineDocPacksTool(deps: ToolDeps) {
   return defineTool({
     name: 'doc_packs',
     description: 'List installed document packs: name, one-line description, supported languages, and consumed upstream types, plus the deployment\'s effective confirmation-gate policy (confirmPolicy — the boundary you must respect; interaction style beyond it is yours to read from the user\'s pace) and whether pack-market search is enabled (marketSearch). When any pack\'s consumes chain loops, the output carries `cycles` — never call doc_generate for a pack on a listed cycle; it refuses. '
+      + 'A shadowed row names a same-name copy another tier overrode; contentMatchesActive=false means the shadowed copy differs in CONTENT despite matching versions — a stale install shadowing (or shadowed by) the live copy; tell the user to remove or refresh the stale copy rather than generate against it. '
       + 'Call this before doc_generate to pick the right pack for the document the user wants. '
       + 'If no installed pack fits the document type the user needs — including requests phrased as "make/create a document-generation skill" — search the pack market with doc_market_search (when marketSearch is on; the result carries the install command) before falling back to loading the docwright-pack-authoring skill to author a new pack (the how-to guide ships with this plugin).',
     parameters: {},
@@ -337,7 +340,9 @@ export function defineDocPacksTool(deps: ToolDeps) {
         })),
       })),
       // Shadowed copies: same-name losers from earlier tiers, so a user can
-      // always tell which copy actually governs.
+      // always tell which copy actually governs. contentMatchesActive=false
+      // flags the same-version stale-copy trap — identical version strings
+      // prove nothing about content.
       ...(shadowed.length > 0 ? { shadowed: shadowed.map(copy => ({
         name: copy.name,
         shadowedOrigin: copy.origin.kind,
@@ -345,6 +350,7 @@ export function defineDocPacksTool(deps: ToolDeps) {
         shadowedDir: copy.dir,
         activeOrigin: copy.activeOrigin.kind,
         activeVersion: copy.activeVersion,
+        ...(copy.contentMatchesActive === undefined ? {} : { contentMatchesActive: copy.contentMatchesActive }),
       })) } : {}),
       // Consumes loops (docs/designs/pack-graph.md): present only when the
       // session view actually has one — each array is a loop path with the
@@ -506,7 +512,7 @@ function revalidateUpstreamUnderParams(
   return failures
 }
 
-const CONFIRM_HINT = 'Present the paramTable to the user (values, sources, missing required entries, drift impact); then re-call with the same arguments plus confirm: true to execute.'
+const CONFIRM_HINT = 'Present the paramTable to the user (values, sources, missing required entries, drift impact); when a materials row is present, state WHICH input documents the chain anchors to — the user must see the material choice, not only the numbers; then re-call with the same arguments plus confirm: true to execute.'
 
 /**
  * Selectable functions of the fan-out: a plan-shaped upstream lists its
@@ -635,6 +641,7 @@ function sameAnchors(a: readonly UpstreamAnchor[] | undefined, b: readonly Upstr
 async function findReusableArtifact(
   outputRoot: string,
   pack: Pack,
+  language: string,
   materialAnchors: readonly MaterialAnchor[],
   expectedName?: string | undefined,
   upstreamAnchors?: readonly UpstreamAnchor[] | undefined,
@@ -655,6 +662,14 @@ async function findReusableArtifact(
       const receipt = JSON.parse(await readFile(join(outputRoot, `${base}.receipt.json`), 'utf8')) as Partial<Receipt>
       if (receipt.pack !== pack.manifest.name || receipt.isValid !== true) continue
       if ((receipt.packVersion ?? '') !== pack.manifest.version) continue
+      // Ruleset-content freshness (real-session finding): the same version
+      // can hide a different ruleset when a stale same-version copy is in
+      // play — the receipt certifies whatever ruleset produced it, so reuse
+      // requires the embedded snapshot to equal the pack's CURRENT one.
+      // A receipt from another language fails this compare naturally
+      // (rulesets are per-language), closing the language gap too.
+      if (receipt.rulesetSnapshot !== undefined
+        && canonicalJson(receipt.rulesetSnapshot) !== canonicalJson(getDocService(pack, language).rulesetSnapshot())) continue
       // Input freshness: the receipt must carry a materials manifest (legacy
       // receipts certify unknown inputs) and it must equal this call's
       // canonical anchors element-wise (both sides sorted the same way).
@@ -761,7 +776,7 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       + 'Materials are paths relative to the active materials dir or inline text starting with "#!inline". The two dirs mean different things: references/ holds project reference knowledge (system architecture, module map, numbering conventions — workspace analysis packs read it), while input/ holds the user\'s per-work-item document (e.g. the requirement analysis brief); topic-scoped packs resolve refs against <topic>/<dir>/ first, then the workspace-level <workspace>/<dir>/. '
       + 'The result carries `materials` — the resolved absolute paths the engine anchored: treat it as the authoritative input set and verify content against THOSE files, never against your own pre-reads (under dual materials roots a session-cwd read of the same ref hits the shared dir, not the topic one that won). '
       + 'Artifacts land under the output root — <topic>/output/ when topic is given (topic-scoped packs REQUIRE topic: one work item, one topic directory — e.g. a requirement analysis, a functional design, and a technical design for the same work item share one topic), <workspace>/output/ otherwise; '
-      + 'reuse: a green, unchanged artifact of a reuse pack that was generated from exactly this call\'s inputs (same materials manifest — refs and content hashes — and, for chained packs, hash-matching upstream anchors and the same addressed artifact name) is returned as-is (reused: true, zero LLM); a changed or added/dropped material, a regenerated upstream, an edited artifact, an explicit non-addressing param, or force: true rebuilds it. '
+      + 'reuse: a green, unchanged artifact of a reuse pack that was generated from exactly this call\'s inputs (same materials manifest — refs and content hashes — the same ruleset content and language as the installed pack, and, for chained packs, hash-matching upstream anchors and the same addressed artifact name) is returned as-is (reused: true, zero LLM); a changed or added/dropped material, a regenerated upstream, an edited artifact, an explicit non-addressing param, or force: true rebuilds it. '
       + 'Pack-declared tunables can be overridden via params; required params (no default) must be provided. '
       + 'Packs marking params extractable (see doc_packs): run doc_extract_params on the materials FIRST — extracted values carry a verbatim material quote as provenance (confirmation-table source "extracted"); a required param the materials do not state must be asked from the user, never assumed. '
       + 'Passing params that change the upstream-recorded values — or generating a pack with confirm-flagged params whose values are not yet confirmed upstream — returns a pendingConfirmation param table first: present it to the user for approval, then re-call with confirm: true (do not self-confirm a gate the user has not seen; re-passing values identical to the upstream receipt counts as inheritance and does not gate). '
@@ -775,7 +790,7 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       topic: { type: 'string', description: 'Topic directory name — the work item\'s id plus a free description ("REQ-142 favorites" or "REQ-142-收藏夹"): relocates the output root to <topic>/output/ and the materials dir to <topic>/<materials-dir>/; REQUIRED by packs declaring requiresTopic (per-topic documents such as a requirement analysis, functional design, or technical design), ignored by workspace-scope packs. A topic entering the chain for the first time is confirm-flagged: the call returns a pendingConfirmation whose table leads with the topic row — present it to the user to confirm or correct (infer a sensible default from the inputs when the user did not name one), then re-call with confirm: true' },
       maxRounds: { type: 'number', description: 'Round cap for this call (e.g. when the user asks to try more rounds); clamped to config maxRoundsCeiling' },
       force: { type: 'boolean', description: 'Rebuild even when a reusable green artifact of this pack already exists (bypasses the reuse pre-check)' },
-      params: { type: 'object', additionalProperties: true, description: 'Overrides for pack-declared tunables (discovered via doc_packs), e.g. {"cfpTotal": {"value": 100, "downFactor": 0.9, "upFactor": 1.2}}; unknown names, out-of-range values, and missing required params fail loud; explicit params always trigger the confirmation gate; NEVER pass "topicNoPattern" (pack-declared naming convention — refused)' },
+      params: { type: 'object', additionalProperties: true, description: 'Overrides for pack-declared tunables (discovered via doc_packs). Shape follows the param type: OBJECT params carry the {name: {"value": ..., ...}} wrapper, e.g. {"cfpTotal": {"value": 100, "downFactor": 0.9, "upFactor": 1.2}}; SCALAR params (number/string/boolean) take the BARE value, e.g. {"targetIndex": 2} — wrapping a scalar in {"value": ...} is rejected. Unknown names, out-of-range values, and missing required params fail loud; explicit params always trigger the confirmation gate; NEVER pass "topicNoPattern" (pack-declared naming convention — refused)' },
       confirm: { type: 'boolean', description: 'Execute after the pendingConfirmation param table was presented to and approved by the user' },
       confirmPolicy: { type: 'string', description: 'Per-call confirmation-gate policy overriding config confirmPolicy: "none" never gates (headless/CI; required params still fail loud), "standard" gates on param changes or unconfirmed confirm-params (default), "strict" gates every call that has a param table to show. '
         + 'Read the user\'s pace per request instead of fixing a style: "just generate it / don\'t ask" → pass "none" for that call (or under "standard" state inferred topic rows inline and confirm); "step by step / let me check each one" → "strict"; no stated pace → omit this arg and follow the deployment default (doc_packs reports it). The config value is a deployment boundary (CI/headless sets "none"; a strict org pins "strict") — never override it upward without the user asking for more interaction' },
@@ -939,7 +954,7 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       // findReusableArtifact refuses such a match, so the new value reaches
       // the confirmation gate like any other param change.
       if (pack.manifest.reuse === true && args.force !== true && !paramOverrideDrift) {
-        const reused = await findReusableArtifact(outputRoot, pack, materialAnchors(materialEntries), deterministicName, upstreamAnchors, extracted)
+        const reused = await findReusableArtifact(outputRoot, pack, language, materialAnchors(materialEntries), deterministicName, upstreamAnchors, extracted)
         if (reused !== undefined) return { ...reused, reused: true, materials: materialPaths } as unknown as DocGenerateResult
       }
       // Some input must exist: materials, or the upstream artifacts of a
@@ -977,6 +992,22 @@ export function defineDocGenerateTool(deps: ToolDeps) {
             description: 'Topic directory name establishing this document chain (inferred from the inputs if the user did not name it) — confirm it or correct it',
           }
         : undefined
+      // Materials row (real-session finding): the param table confirmed
+      // numbers while the model's re-statement dropped WHICH input documents
+      // the chain anchors to — a stale workspace requirement doc was
+      // generated against without the user ever seeing the choice. The row
+      // is presentation-only (it never affects gateHit): whatever else is
+      // being confirmed, the table also shows the input set (ref + resolved
+      // path) so "you are using THIS material" reaches the user verbatim.
+      const materialsRow: ParamRow | undefined = materialEntries.length > 0
+        ? {
+            name: 'materials', type: 'array',
+            value: materialEntries.map(e => e.path === undefined ? `${e.ref} (inline, ${e.text.length} chars)` : `${e.ref} (→ ${e.path})`) as unknown as Json,
+            source: 'explicit',
+            required: false, confirm: false, overridable: false,
+            description: 'Input documents this generation anchors to — verify these are the materials the user actually intends (a workspace may hold several topics\' files)',
+          }
+        : undefined
       const gateHit = policy === 'strict'
         ? preview.rows.length > 0 || topicRow !== undefined
         : policy === 'standard' && (changedOverrides || (confirmNames.length > 0 && !satisfiedUpstream) || topicRow !== undefined)
@@ -1009,7 +1040,7 @@ export function defineDocGenerateTool(deps: ToolDeps) {
           pendingConfirmation: true,
           pack: pack.manifest.name,
           language,
-          paramTable: [...(topicRow !== undefined ? [topicRow] : []), ...preview.rows],
+          paramTable: [...(topicRow !== undefined ? [topicRow] : []), ...(materialsRow !== undefined ? [materialsRow] : []), ...preview.rows],
           missingRequired: [...preview.missingRequired],
           ...candidateFields,
           ...driftFields,
@@ -1155,7 +1186,8 @@ export function defineDocValidateTool(deps: ToolDeps) {
       + 'Call doc_packs to see which packs are installed. '
       + 'Returns a fresh receipt; hashMatches=false means the artifact changed after generation; hashMatches=null means no prior receipt exists. '
       + 'The prior receipt\'s generation-time materials manifest is carried over unchanged, so doc_generate reuse checks keep comparing against the original inputs. '
-      + 'packVersionStale=true means the sidecar receipt was written by a different pack version — the artifact predates the installed pack and its green receipt certifies the OLD rules; regenerate it.',
+      + 'packVersionStale=true means the sidecar receipt was written by a different pack version — the artifact predates the installed pack and its green receipt certifies the OLD rules; regenerate it. '
+      + 'rulesetStale=true means the receipt records the same pack version but a DIFFERENT ruleset snapshot — a stale same-version pack copy is shadowing (or shadowed by) the live one; fix the pack copy first, then regenerate.',
     parameters: {
       artifactPath: { type: 'string', required: true, description: 'Workspace-relative path to the artifact JSON' },
       pack: { type: 'string', required: true, description: 'Pack name the artifact belongs to' },
@@ -1186,11 +1218,11 @@ export function defineDocValidateTool(deps: ToolDeps) {
 
       // Tamper evidence: compare the canonical hash against the sidecar
       // receipt written at generation time (absent for bundled samples).
-      let storedReceipt: { artifactHash?: string; language?: string; packVersion?: string; params?: Record<string, unknown>; materials?: readonly MaterialAnchor[] } | undefined
+      let storedReceipt: { artifactHash?: string; language?: string; packVersion?: string; params?: Record<string, unknown>; materials?: readonly MaterialAnchor[]; rulesetSnapshot?: Receipt['rulesetSnapshot'] } | undefined
       let hashMatches: boolean | null = null
       try {
         const parsed: unknown = JSON.parse(await readFile(`${artifactPath.replace(/\.json$/, '')}.receipt.json`, 'utf8'))
-        storedReceipt = typeof parsed === 'object' && parsed !== null ? parsed as { artifactHash?: string; language?: string; packVersion?: string; params?: Record<string, unknown>; materials?: readonly MaterialAnchor[] } : undefined
+        storedReceipt = typeof parsed === 'object' && parsed !== null ? parsed as { artifactHash?: string; language?: string; packVersion?: string; params?: Record<string, unknown>; materials?: readonly MaterialAnchor[]; rulesetSnapshot?: Receipt['rulesetSnapshot'] } : undefined
         hashMatches = storedReceipt?.artifactHash === artifactHashOf(artifact)
       } catch {
         storedReceipt = undefined
@@ -1214,6 +1246,15 @@ export function defineDocValidateTool(deps: ToolDeps) {
       const resolvedLang = resolveLanguage(deps, pack, language)
 
       const service = getDocService(pack, resolvedLang)
+      // Ruleset-content staleness (real-session finding): a sidecar receipt
+      // can carry the SAME pack version but a DIFFERENT ruleset — a stale
+      // same-version copy shadowing the live pack (workspace tier over a
+      // fixed install). The version gate above cannot see that; comparing
+      // the receipt's embedded snapshot with the pack's CURRENT snapshot
+      // does. null = no sidecar or a pre-snapshot legacy receipt.
+      const rulesetStale: boolean | null = storedReceipt?.rulesetSnapshot === undefined
+        ? null
+        : canonicalJson(storedReceipt.rulesetSnapshot) !== canonicalJson(service.rulesetSnapshot())
       // Replay by the receipt-recorded as-run params (original standards);
       // explicit args.params override them for what-if validation.
       const receiptParams = storedReceipt?.params !== undefined && typeof storedReceipt.params === 'object'
@@ -1250,7 +1291,7 @@ export function defineDocValidateTool(deps: ToolDeps) {
         await writeAtomic(artifactPath.replace(/\.json$/, '') + '.receipt.json', `${JSON.stringify(receipt, null, 2)}\n`)
         sealed = true
       }
-      return { artifactPath, receipt, hashMatches, packVersionStale, ...(sealed === undefined ? {} : { sealed }), summary: summarizeArtifact(artifact) } as unknown as ValidateToolResult
+      return { artifactPath, receipt, hashMatches, packVersionStale, rulesetStale, ...(sealed === undefined ? {} : { sealed }), summary: summarizeArtifact(artifact) } as unknown as ValidateToolResult
     },
   })
 }

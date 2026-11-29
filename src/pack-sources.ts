@@ -4,6 +4,23 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Pack } from './pack.ts'
 import { loadPackSet, type PackRootSpec, type ShadowedCopy } from './pack-loader.ts'
+import { canonicalJson, sha256 } from './receipt.ts'
+
+/**
+ * Content fingerprint over everything a pack carries: manifest, schema, all
+ * language rulesets, and the function-rules source hash. Same name + version
+ * but a different fingerprint is exactly the stale-copy trap a version gate
+ * cannot see (real session: plan/func-id-case crashed under a same-version
+ * stale workspace copy shadowing the fixed install).
+ */
+function packContentFingerprint(pack: Pack): string {
+  return sha256(canonicalJson({
+    manifest: pack.manifest,
+    schema: pack.schema,
+    rules: [...pack.rules.entries()],
+    functionsSourceHash: pack.functionsSourceHash,
+  }))
+}
 
 /**
  * Pack source resolution (docs/designs/pack-load-dirs.md): the home-level
@@ -108,6 +125,14 @@ export async function overlayWorkspaceTier(base: ReadonlyMap<string, Pack>, work
   for (const [name, pack] of packs) {
     const existing = merged.get(name)
     if (existing !== undefined) {
+      if (existing.dir === pack.dir) {
+        // Same physical directory reached the map through two tiers (e.g. a
+        // profile config root AND the workspace tier in a link deployment):
+        // nothing was shadowed, and recording a copy whose shadowed and
+        // active sides are identical only drowns the real signals.
+        merged.set(name, pack)
+        continue
+      }
       records.push({
         name,
         origin: existing.origin,
@@ -116,6 +141,7 @@ export async function overlayWorkspaceTier(base: ReadonlyMap<string, Pack>, work
         activeOrigin: pack.origin,
         activeDir: pack.dir,
         activeVersion: pack.manifest.version,
+        contentMatchesActive: packContentFingerprint(existing) === packContentFingerprint(pack),
       })
     }
     merged.set(name, pack)
