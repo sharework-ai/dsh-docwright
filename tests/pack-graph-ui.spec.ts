@@ -22,7 +22,7 @@ const input = {
   packs: [
     pack('cosmic-context', []),
     pack('cosmic-plan', ['cosmic-context'], '0.7.2'),
-    pack('cosmic-req', ['cosmic-plan'], '0.7.3'),
+    pack('cosmic-req', ['cosmic-plan'], '0.7.4'),
     pack('ghost-consumer', ['never-installed'], '0.1.0'),
     pack('loop-a', ['loop-b']),
     pack('loop-b', ['loop-a']),
