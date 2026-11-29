@@ -615,6 +615,30 @@ pack (`consumes: []`) refuses runtime materials outright at `doc_generate` —
 a head must start from the caller's own material, never from a downstream
 conclusion. Pack authors don't implement this; the engine enforces it.
 
+## Reuse packs: one current artifact per workspace
+
+A pack that produces a project-singleton document (a project context, a
+team profile, a glossary) declares `scope: "workspace"` and `reuse: true`.
+The engine's reuse pre-check is content-addressed: it returns the existing
+green artifact as-is (`reused: true`, zero LLM) only when the call's inputs
+are EXACTLY the stored ones — materials compared by verbatim content hash,
+plus pack version, ruleset snapshot, language, and the addressed artifact
+name. Two consequences to design around:
+
+- **Keep per-request variation OUT of a reuse pack's inputs.** A new
+  requirement in the same project does not change the project context; the
+  requirement-specific bits belong downstream (plan/req stages compose them
+  from the shared context). If the consuming model re-derives a reuse
+  pack's materials from each new requirement's wording, the verbatim hash
+  never matches and the pack degenerates into regenerate-every-time — the
+  mechanism works, the inputs defeat it.
+- **The skip is flow guidance, not pack prose.** The model face (doc_packs
+  and doc_artifacts descriptions) states the rule once: for a reuse pack,
+  check the existing green artifact first and chain from it; generate only
+  when none exists or the user says the underlying facts changed. Pack
+  prompts stay about the DOCUMENT; do not copy this flow into every
+  pack's prompt.
+
 ## Fan-out and aggregation pattern
 
 A chain that splits into many small units and later merges back into one
