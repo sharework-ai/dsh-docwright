@@ -33,7 +33,7 @@
       "管理",
       "系统"
     ],
-    "suggestion": "Level-1 function name must not use generic words like manage/process/system/handle/control: name it as a concrete business object plus action, e.g. 'Add Favorite'."
+    "suggestion": "Level-1 function name must not use generic words like manage/process/system/handle/control: name it as a concrete business object plus action, e.g. 'Reset Password'."
   },
   {
     "id": "plan/l2-name-forbidden-keywords",
@@ -51,7 +51,7 @@
       "管理",
       "系统"
     ],
-    "suggestion": "Level-2 function name must not use generic words like manage/process/system/handle/control: name it as a concrete business object plus action, e.g. 'Remove Favorite'."
+    "suggestion": "Level-2 function name must not use generic words like manage/process/system/handle/control: name it as a concrete business object plus action, e.g. 'Update Phone Number'."
   },
   {
     "id": "plan/l3-name-forbidden-keywords",
