@@ -14,6 +14,7 @@ const CATALOG = {
       languages: ['zh-CN', 'en-US'],
       requires_topic: true,
       artifact_prefix: 'PLAN',
+      downloads: 1234,
     },
     { name: 42, version: '1' },
   ],
@@ -33,9 +34,17 @@ describe('searchMarket', () => {
       consumes: ['cosmic-context'],
       requiresTopic: true,
       artifactPrefix: 'PLAN',
+      downloads: 1234,
     })
     expect(result.packs[0].install).toContain('doc_market_install')
     expect(result.packs[0].install).toContain('cosmic-plan')
+  })
+
+  it('degrades missing or malformed download counters to 0 (old markets)', async () => {
+    const body = { packs: [{ name: 'old-market-pack', version: '1' }, { name: 'weird', version: '1', downloads: 'many' }] }
+    const result = await searchMarket({ marketUrl: 'https://market.test', fetchImpl: okFetch(body) }, 'pack weird')
+    expect(result.packs.find(p => p.name === 'old-market-pack')?.downloads).toBe(0)
+    expect(result.packs.find(p => p.name === 'weird')?.downloads).toBe(0)
   })
 
   it('caps hits to the requested limit and falls back to the generic install hint without packsDir', async () => {
@@ -98,7 +107,7 @@ describe('searchMarket: suites', () => {
       { name: 'solo', version: '1', description: { en: 'solo' } },
     ],
     suites: [
-      { name: 'cosmic', version: '2', description: { en: 'the COSMIC suite', zh: 'COSMIC 套件' }, tags: ['business'], members: ['cosmic-plan', 'cosmic-req'] },
+      { name: 'cosmic', version: '2', description: { en: 'the COSMIC suite', zh: 'COSMIC 套件' }, tags: ['business'], members: ['cosmic-plan', 'cosmic-req'], downloads: 99 },
       { name: 'other', version: '1', description: { en: 'unrelated' }, tags: ['other'], members: ['x'] },
     ],
   }
@@ -106,7 +115,7 @@ describe('searchMarket: suites', () => {
   it('returns suite cards hit by the query and the suites each pack belongs to', async () => {
     const result = await searchMarket({ marketUrl: 'https://market.test', fetchImpl: okFetch(catalogWithSuites) }, 'cosmic')
     expect(result.suites).toHaveLength(1)
-    expect(result.suites[0]).toMatchObject({ name: 'cosmic', version: '2', description: 'the COSMIC suite', tags: ['business'], members: ['cosmic-plan', 'cosmic-req'] })
+    expect(result.suites[0]).toMatchObject({ name: 'cosmic', version: '2', description: 'the COSMIC suite', tags: ['business'], members: ['cosmic-plan', 'cosmic-req'], downloads: 99 })
     expect(result.suites[0].install).toContain('"suite"')
     expect(result.suites[0].install).toContain('cosmic')
     expect(result.packs.find(p => p.name === 'cosmic-plan')?.suites).toEqual(['cosmic', 'pro'])

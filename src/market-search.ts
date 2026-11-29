@@ -35,6 +35,8 @@ interface MarketPackRow {
   artifact_prefix?: unknown
   /** Suite names this pack belongs to (newer markets; absent on old ones). */
   suites?: unknown
+  /** Download counter (newer markets, migration 0010; absent on old ones). */
+  downloads?: unknown
 }
 
 /** One market suite record (GET /api/suites rows and /api/suites/{name}). */
@@ -47,6 +49,8 @@ interface MarketSuiteRow {
   /** Publisher org — the qualified suite identity is org/name (newer markets). */
   org?: unknown
   members?: unknown
+  /** Summed member download counters (newer markets; absent on old ones). */
+  downloads?: unknown
 }
 
 /** One suite hit, projected for the model (same face as a pack card). */
@@ -58,6 +62,8 @@ export type MarketSuiteCard = {
   /** Publisher org — the qualified card identity is org/suite-name (empty on old markets). */
   org: string
   members: string[]
+  /** Summed member downloads (0 when the market does not report counters). */
+  downloads: number
   install: string
 }
 
@@ -77,6 +83,8 @@ export type MarketPackCard = {
   artifactPrefix?: string
   /** Suite names this pack belongs to ([] when the market does not say). */
   suites: string[]
+  /** Download counter (0 when the market does not report counters). */
+  downloads: number
   install: string
 }
 
@@ -95,6 +103,12 @@ function asString(value: unknown): string {
 
 function asStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+}
+
+/** Download counters are best-effort metadata: a missing or non-numeric
+ * value (old market, future shape drift) degrades to 0, never fails loud. */
+function asCount(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
 }
 
 /**
@@ -135,6 +149,7 @@ export async function searchMarket(deps: {
     requiresTopic: row.requires_topic === true,
     ...(typeof row.artifact_prefix === 'string' && row.artifact_prefix.length > 0 ? { artifactPrefix: row.artifact_prefix } : {}),
     suites: asStringArray(row.suites),
+    downloads: asCount(row.downloads),
     install: installHint.replace('<name>', asString(row.name)),
   })).filter(c => c.name.length > 0)
   const suiteCards = await suiteCardsFor(deps, query, capped)
@@ -181,6 +196,7 @@ async function suiteCardsFor(deps: { readonly marketUrl: string; readonly fetchI
     tags: tagsOf(row),
     org: asString(row.org),
     members: asStringArray(row.members),
+    downloads: asCount(row.downloads),
     install: suiteInstallHint.replace('<name>', asString(row.name)),
   })).filter(c => c.name.length > 0 && c.members.length > 0)
 }
