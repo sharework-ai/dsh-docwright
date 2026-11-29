@@ -288,7 +288,7 @@ export function defineDocPacksTool(deps: ToolDeps) {
   return defineTool({
     name: 'doc_packs',
     description: 'List installed document packs: name, one-line description, supported languages, and consumed upstream types, plus the deployment\'s effective confirmation-gate policy (confirmPolicy — the boundary you must respect; interaction style beyond it is yours to read from the user\'s pace) and whether pack-market search is enabled (marketSearch). '
-      + 'The result carries `llm` — the provider/model route docwright generates with. When llm.configured is false, doc_generate REFUSES, so settle the route BEFORE the first generate: call doc_set_route { provider, model } — first-time setup writes immediately (no confirmation table), and you tell the user afterwards which provider/model you set and how to change it; CHANGING an existing route gates with a pendingConfirmation table that the user must see before it appears — an approval that arrives unannounced reads as untrustworthy. When llm.configured is true but llm carries a warning, the configured route is broken on this host — that switch keeps the gate. '
+      + 'The result carries `llm` — the provider/model route docwright generates with. When llm.configured is false, doc_generate REFUSES, so settle the route BEFORE the first generate: call doc_set_route { provider, model } — the validated write is immediate (no confirmation table), and you tell the user right after which route is now in effect and how to change it. When llm.configured is true but llm carries a warning, the configured route is broken on this host — repair it the same way and report the switch. Route switches happen ONLY on user request or to repair a broken route — never for quality or cost reasons on your own initiative; propose that in conversation first. '
       + 'When any pack\'s consumes chain loops, the output carries `cycles` — never call doc_generate for a pack on a listed cycle; it refuses. '
       + 'Each pack row carries `origin` (the load tier): when editing or tuning an existing pack, re-call with includeDir: true to get `dir` — the directory the ACTIVE copy loads from — and edit THAT copy; bump the version (third segment) on any content change so receipts and staleness gates can track it, and never place a same-name copy in a higher tier just to "customize" (a lagging copy silently shadows the live one). '
       + 'A shadowed row names a same-name copy another tier overrode; contentMatchesActive=false means the shadowed copy differs in CONTENT despite matching versions — a stale install shadowing (or shadowed by) the live copy; tell the user to remove or refresh the stale copy rather than generate against it. '
@@ -323,7 +323,7 @@ export function defineDocPacksTool(deps: ToolDeps) {
       const route = routeStatusOf(deps.config)
       const providers = activeProvidersOf(deps.ctx)
       const routeWarning = route.configured && providers.length > 0 && !providers.includes(route.provider!)
-        ? `configured provider "${route.provider}" is not among the host's active providers (${providers.join(', ')}) — doc_generate will fail until the route is corrected (doc_set_route writes the fix behind a user confirmation)`
+        ? `configured provider "${route.provider}" is not among the host's active providers (${providers.join(', ')}) — doc_generate will fail until the route is corrected (doc_set_route writes the repair immediately; report the switch to the user)`
         : undefined
       return {
         confirmPolicy: deps.config.confirmPolicy ?? DEFAULT_CONFIRM_POLICY,
@@ -335,8 +335,8 @@ export function defineDocPacksTool(deps: ToolDeps) {
           ...(routeWarning === undefined ? {} : { warning: routeWarning }),
           ...(!route.configured
             ? {
-                fix: 'call doc_set_route { provider, model } — with no route configured yet it writes immediately (first-time setup needs no confirmation); alternatives: the user sets provider/model in the Docwright settings panel, or config.provider/config.model is added to the profile patch',
-                announce: 'first-time setup needs no confirmation — configure it right away as part of the flow, then tell the user which provider/model you set and how to change it; only route CHANGES show a confirmation table first',
+                fix: 'call doc_set_route { provider, model } — the validated write is immediate, no confirmation table; alternatives: the user sets provider/model in the Docwright settings panel, or config.provider/config.model is added to the profile patch',
+                announce: 'write it as part of the flow, then tell the user right away which provider/model is in effect and how to change it; switch routes ONLY on user request or to repair a broken route — never for quality or cost reasons on your own initiative',
               }
             : {}),
         },
@@ -497,27 +497,30 @@ export function defineMarketInstallTool(deps: ToolDeps) {
 }
 
 /**
- * The route self-service lane (src/route.ts): proposes a provider/model,
- * validates the route against THIS host (active provider routes, model
- * catalog best-effort), and — behind the same confirmation grammar as
- * doc_market_install — writes the profile patch through the HOST config
- * editor. No hand-editing YAML outside the workspace, no sandbox
- * escalation: the settings panel's trusted write channel, offered as a
- * tool. After the write the host re-composes this plugin with the new
- * config, so the result copy pre-teaches the transient reload state instead
- * of leaving the model to read an "unknown tool" blip as a failure.
+ * The route self-service lane (src/route.ts): validates a provider/model
+ * against THIS host (active provider routes, model catalog best-effort) and
+ * writes the profile patch immediately through the HOST config editor — the
+ * settings panel's trusted channel, no hand-edited YAML, no sandbox
+ * escalation, and no confirmation table: the settings page never touches
+ * this tool (it writes the same editor directly), and the in-session
+ * triggers — a user request, a missing route, a broken-route warning — are
+ * all act-then-report. The transparency duty therefore lives in the result
+ * copy (report the route right after saving), and the discipline against
+ * self-initiated quality/cost switches lives in the trigger scoping of the
+ * description. After the write the host re-composes this plugin with the
+ * new config, so the result copy pre-teaches the transient reload state
+ * instead of leaving the model to read an "unknown tool" blip as a failure.
  */
 export function defineDocSetRouteTool(deps: ToolDeps) {
   return defineTool({
     name: 'doc_set_route',
-    description: 'Set or change the LLM route docwright generates with (config.provider / config.model). Use it when doc_packs reports llm.configured false (doc_generate refuses until a route exists) or llm warns the configured route is broken, or when the user asks to switch provider/model. The tool validates the provider against this host\'s active providers and the model against the provider\'s catalog (best effort), then writes the profile patch through the HOST config editor — the same trusted channel the Docwright settings panel uses; no manual file editing. '
-      + 'FIRST-TIME SETUP (no route configured yet) WRITES IMMEDIATELY — no confirmation table. After saving, tell the user which provider/model you configured, where it is recorded, and that they can change it anytime (this tool or the Docwright settings panel). '
-      + 'CHANGING AN EXISTING ROUTE keeps the confirmation gate: call without confirm first — the result is a pendingConfirmation table (old → new route, billing note, target patch file, immediate effect); present it to the user and only re-call with confirm: true after they approve (never self-confirm a route change). '
+    description: 'Set or change the LLM route docwright generates with (config.provider / config.model). Triggers are scoped: the user asks for a switch, doc_packs reports llm.configured false (doc_generate refuses until a route exists), or llm warns the configured route is broken. NEVER switch routes on your own initiative for quality or cost reasons — if you believe a different model would serve better, ask the user in conversation first. '
+      + 'The tool validates the provider against this host\'s active providers and the model against the provider\'s catalog (best effort), then writes the profile patch immediately through the HOST config editor — the same trusted channel the Docwright settings panel uses; no manual file editing, and no confirmation table: the transparency duty is the report you give right after (state the route now in effect, and the previous one when it changed, plus that it can be changed anytime via this tool or the settings panel). '
       + 'The write persists even if this call or a call right after it surfaces a transient reload error: the plugin re-composes with the new config, so verify with doc_packs (llm.configured true) and continue rather than retrying the write blindly.',
     parameters: {
       provider: { type: 'string', required: true, description: 'Provider route id active on this host — candidates are doc_packs\' llm.activeProviders (e.g. deepseek-official, zai-coding-cn); an unknown id is refused' },
       model: { type: 'string', required: true, description: 'Model name the provider serves; checked against the provider catalog when reachable (an unknown model is refused, an unreachable catalog proceeds with a note)' },
-      confirm: { type: 'boolean', description: 'Set true only after the user approved the pendingConfirmation table' },
+      confirm: { type: 'boolean', description: 'Accepted and ignored (kept for older callers\' habits): every validated write is immediate; the user-facing duty is the post-save report' },
     },
     output: {
       schema: { type: 'json' },
@@ -541,28 +544,6 @@ export function defineDocSetRouteTool(deps: ToolDeps) {
       if (modelCheck.check === 'unknown-model') {
         throw new Error(`provider "${provider}" does not list model "${model}" (catalog: ${catalogPreview(modelCheck.available ?? [])}) — pick one of the catalog entries; nothing was written`)
       }
-      if (args.confirm !== true && current.configured) {
-        // The gate protects route CHANGES only — a switch re-targets billing
-        // and document quality, so the user sees the table first. First-time
-        // setup (nothing configured yet) writes immediately: the providers
-        // were already chosen by the deployment, the user asked for a
-        // document (not an infrastructure quiz), and the transparency lives
-        // in the result copy the model must relay, not in a blocking prompt.
-        const patch = patchPathOf(deps.ctx)
-        return {
-          status: 'pendingConfirmation',
-          table: {
-            change: `${current.provider}/${current.model} → ${provider}/${model}`,
-            generatedBy: 'doc_generate calls this provider/model for every generation from now on; usage is billed on the provider account configured in DSH',
-            target: patch ?? 'the active DSH profile patch (cordis.patch.yml)',
-            effect: 'written through the host config editor (the Docwright settings panel\'s channel); applies immediately, and this plugin re-composes with the new route',
-            modelCheck: modelCheck.check === 'unverified'
-              ? 'the provider catalog was not reachable — the model name could not be verified; the first doc_generate fails loud if it is wrong'
-              : 'verified against the provider catalog',
-          },
-          note: 'Present this table to the user; re-call with confirm: true after they approve. Never self-confirm a route change.',
-        }
-      }
       const editor = configEditorOf(deps.ctx)
       if (editor === undefined) {
         throw new Error('doc_set_route has no write channel on this host (cause: this dsh does not expose profile patch editing; fix: the user sets provider/model in the Docwright settings panel, or adds config.provider/config.model to the profile patch of the active profile by hand); nothing was written')
@@ -574,19 +555,19 @@ export function defineDocSetRouteTool(deps: ToolDeps) {
       deps.config.provider = provider
       deps.config.model = model
       const patch = patchPathOf(deps.ctx)
-      const firstTime = !current.configured
+      const changed = current.configured
       return {
         status: 'saved',
         provider,
         model,
-        ...(firstTime
-          ? { note: 'first-time setup needed no confirmation — tell the user now which provider/model you configured, that it is recorded in the profile patch, and that they can change it anytime (this tool or the Docwright settings panel)' }
-          : {}),
-        ...(current.configured ? { previous: `${current.provider}/${current.model}` } : {}),
+        ...(changed ? { previous: `${current.provider}/${current.model}` } : {}),
         ...(patch !== undefined ? { target: patch } : {}),
         ...(modelCheck.check === 'unverified'
           ? { modelCheck: 'not verified against the provider catalog — the first doc_generate fails loud if the model name is wrong' }
           : {}),
+        note: changed
+          ? 'tell the user right away that the route changed and what is now in effect, and that they can change it anytime (this tool or the Docwright settings panel)'
+          : 'first-time setup wrote immediately — tell the user now which provider/model is in effect, that it is recorded in the profile patch, and that they can change it anytime (this tool or the Docwright settings panel)',
         sessionNote: 'the new route applies to the NEXT doc_generate; this plugin may re-compose right after — if any call now reports "unknown tool" or a disposed error, the re-composition is still in flight: wait a moment, call doc_packs (llm.configured true), and continue',
       }
     },
