@@ -46,12 +46,13 @@ Call `doc_packs` to confirm the pack (and its dependencies) now appear, then con
 `doc_packs` also carries an `llm` section: the provider/model route docwright generates with. When `llm.configured` is **false**, `doc_generate` refuses — settle the route as part of the flow, BEFORE any generate:
 
 1. Read the candidate provider ids from `llm.activeProviders` (this host's actually-served routes) and pick the one that fits the deployment.
-2. Call `doc_set_route { provider, model }`. First-time setup (nothing configured yet) writes immediately — no confirmation table appears. The result copy tells you what to relay: tell the user which provider/model you configured, that it is recorded in the profile patch, and that they can change it anytime (this tool, or the Docwright settings panel).
-3. Continue the user's task with `doc_generate`.
+2. Call `doc_set_route { provider, model }`. The tool validates the provider against this host (and the model against the provider's catalog, best effort) and writes immediately — no confirmation table appears.
+3. Report right after: tell the user which provider/model is now in effect, that it is recorded in the profile patch, and that they can change it anytime (this tool, or the Docwright settings panel). When the route CHANGED, say what it changed from.
+4. Continue the user's task with `doc_generate`.
 
-Transparency survives without a blocking prompt: the user hears what was configured right after it happens. What still gates is a route CHANGE (including fixing an `llm.warning` — the configured provider dropped off this host): the tool returns a pendingConfirmation table (old → new route, billing note, target patch file, immediate effect); present it to the user and only re-call with `confirm: true` after they approve. An approval that arrives unannounced reads as untrustworthy — the table exists so the user sees the change coming.
+There is no confirmation table anywhere on this path — the transparency is the immediate report. The trigger discipline matters more than a gate would: switch routes ONLY on user request or to repair an `llm.warning` (the configured provider dropped off this host); never proactively for quality or cost reasons — if you believe a different model would serve better, propose it in conversation first.
 
-After the confirmed write the plugin re-composes with the new route; if a call right after reports "unknown tool", the re-composition is still in flight — wait a moment, call `doc_packs` (`llm.configured` true), and continue. Alternatives outside a session: the Docwright settings panel (provider/model fields, "Save settings"), or `config.provider` / `config.model` in the profile patch (`cordis.patch.yml`) of the active profile.
+After the write the plugin re-composes with the new route; if a call right after reports "unknown tool", the re-composition is still in flight — wait a moment, call `doc_packs` (`llm.configured` true), and continue. Alternatives outside a session: the Docwright settings panel (provider/model fields, "Save settings"), or `config.provider` / `config.model` in the profile patch (`cordis.patch.yml`) of the active profile.
 
 ## Common situations
 

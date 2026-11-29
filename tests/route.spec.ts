@@ -89,8 +89,8 @@ describe('doc_packs llm section', () => {
     expect(out.llm.configured).toBe(false)
     expect(out.llm.activeProviders).toEqual(['zai-coding-cn', 'deepseek-official'])
     expect(String(out.llm.fix)).toContain('doc_set_route')
-    expect(String(out.llm.announce)).toContain('no confirmation')
-    expect(String(out.llm.announce)).toContain('route CHANGES')
+    expect(String(out.llm.announce)).toContain('user request')
+    expect(String(out.llm.announce)).toContain('how to change it')
     expect(out.llm.warning).toBeUndefined()
   })
 
@@ -137,15 +137,14 @@ describe('doc_set_route tool', () => {
     expect(calls).toHaveLength(0)
   })
 
-  it('gates a route CHANGE behind pendingConfirmation (no confirm, no write)', async () => {
+  it('writes a route change immediately and reports the previous route', async () => {
     const { editor, calls } = makeEditor()
     const tool = defineDocSetRouteTool(makeDeps(makeConfig({ provider: 'old', model: 'old-m' }), makeCtx({ listProviders: () => [{ id: 'p' }] }, editor)))
-    const out = await tool.execute({ provider: 'p', model: 'm' } as never, { signal } as never) as { status: string; table: Record<string, unknown>; note: string }
-    expect(out.status).toBe('pendingConfirmation')
-    expect(String(out.table.change)).toContain('old/old-m → p/m')
-    expect(String(out.table.target)).toContain('cordis.patch.yml')
-    expect(String(out.note)).toContain('Never self-confirm a route change')
-    expect(calls).toHaveLength(0)
+    const out = await tool.execute({ provider: 'p', model: 'm' } as never, { signal } as never) as { status: string; previous?: string; note: string }
+    expect(out.status).toBe('saved')
+    expect(out.previous).toBe('old/old-m')
+    expect(String(out.note)).toContain('route changed')
+    expect(calls).toEqual([{ change: { provider: 'p', model: 'm' } }])
   })
 
   it('writes first-time setup immediately without a confirmation table', async () => {
@@ -155,24 +154,32 @@ describe('doc_set_route tool', () => {
     const out = await tool.execute({ provider: 'p', model: 'm' } as never, { signal } as never) as { status: string; note: string; previous?: string }
     expect(out.status).toBe('saved')
     expect(out.previous).toBeUndefined()
-    expect(String(out.note)).toContain('first-time setup needed no confirmation')
+    expect(String(out.note)).toContain('first-time setup wrote immediately')
     expect(String(out.note)).toContain('tell the user')
     expect(calls).toEqual([{ change: { provider: 'p', model: 'm' } }])
     expect(config.provider).toBe('p')
     expect(config.model).toBe('m')
   })
 
-  it('writes through the host editor on confirm and refreshes the live config', async () => {
+  it('accepts a vestigial confirm argument without gating the write', async () => {
+    const { editor, calls } = makeEditor()
+    const tool = defineDocSetRouteTool(makeDeps(makeConfig(), makeCtx({ listProviders: () => [{ id: 'p' }] }, editor)))
+    const out = await tool.execute({ provider: 'p', model: 'm', confirm: true } as never, { signal } as never) as { status: string; sessionNote: string }
+    expect(out.status).toBe('saved')
+    expect(calls).toEqual([{ change: { provider: 'p', model: 'm' } }])
+    expect(out.sessionNote).toContain('unknown tool')
+  })
+
+  it('writes through the host editor and refreshes the live config', async () => {
     const { editor, calls } = makeEditor()
     const config = makeConfig()
     const tool = defineDocSetRouteTool(makeDeps(config, makeCtx({ listProviders: () => [{ id: 'p' }] }, editor)))
-    const out = await tool.execute({ provider: 'p', model: 'm', confirm: true } as never, { signal } as never) as { status: string; provider: string; sessionNote: string }
+    const out = await tool.execute({ provider: 'p', model: 'm' } as never, { signal } as never) as { status: string; provider: string }
     expect(out.status).toBe('saved')
     expect(out.provider).toBe('p')
     expect(calls).toEqual([{ change: { provider: 'p', model: 'm' } }])
     expect(config.provider).toBe('p')
     expect(config.model).toBe('m')
-    expect(out.sessionNote).toContain('unknown tool')
   })
 
   it('short-circuits when the route is already exactly this', async () => {
@@ -192,13 +199,12 @@ describe('doc_set_route tool', () => {
     expect(calls).toHaveLength(0)
   })
 
-  it('shows a from-route change and an unverified-model note in the gate table', async () => {
+  it('reports an unverified model check on the saved result', async () => {
     const { editor } = makeEditor()
     const ctx = makeCtx({}, editor)
     const tool = defineDocSetRouteTool(makeDeps(makeConfig({ provider: 'old', model: 'old-m' }), ctx))
-    const out = await tool.execute({ provider: 'p', model: 'm' } as never, { signal } as never) as { status: string; table: Record<string, unknown> }
-    expect(out.status).toBe('pendingConfirmation')
-    expect(String(out.table.change)).toContain('old/old-m → p/m')
-    expect(String(out.table.modelCheck)).toContain('could not be verified')
+    const out = await tool.execute({ provider: 'p', model: 'm' } as never, { signal } as never) as { status: string; modelCheck: string }
+    expect(out.status).toBe('saved')
+    expect(String(out.modelCheck)).toContain('not verified against the provider catalog')
   })
 })

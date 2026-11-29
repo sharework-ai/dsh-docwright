@@ -112,17 +112,17 @@ export function catalogPreview(ids: readonly string[], max = 8): string {
  * The unset-route error for doc_generate: self-sufficient remediation —
  * every fix channel, the candidate providers this host actually serves, and
  * the preflight habit (check doc_packs' `llm` section BEFORE the first
- * generate) that keeps the user ahead of any change instead of startled by
- * one. Kept as a plain Error: tool errors are model-facing copy. The gate
- * story matches doc_set_route: first-time setup writes immediately (the
- * model informs the user afterwards), only route CHANGES confirm first.
+ * generate) that settles the route as part of the flow instead of failing
+ * mid-task. Kept as a plain Error: tool errors are model-facing copy. The
+ * write itself is immediate (no confirmation table); the transparency duty
+ * is the post-save report, mirrored in doc_set_route's result copy.
  */
 export function routeUnsetError(config: Config, ctx: object): Error {
   const providers = activeProvidersOf(ctx)
   const patch = patchPathOf(ctx)
   const parts = [
     'docwright has no LLM route (config.provider / config.model unset) — doc_generate cannot run (cause: every generation is a model call, so provider and model must be configured first',
-    'fix: call doc_set_route { provider, model } — with no route configured yet it writes immediately (first-time setup needs no confirmation; tell the user afterwards which provider/model you set); changing an existing route shows a confirmation table first; alternatives: the user sets provider/model in the Docwright settings panel, or config.provider/config.model is added to the profile patch' + (patch === undefined ? '' : ` (${patch})`),
+    'fix: call doc_set_route { provider, model } — the validated write is immediate (no confirmation table), and you report the resulting route to the user right after; alternatives: the user sets provider/model in the Docwright settings panel, or config.provider/config.model is added to the profile patch' + (patch === undefined ? '' : ` (${patch})`),
     providers.length > 0 ? `active providers on this host: ${providers.join(', ')}` : '',
     'preflight: doc_packs reports this same status under `llm` — check it BEFORE the first generate so the route is settled as part of the flow instead of failing mid-task',
   ]
