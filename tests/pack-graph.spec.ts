@@ -146,12 +146,15 @@ describe('check points (docs/designs/pack-graph.md)', () => {
   })
 
   it('doc_generate refuses a pack on a cycle before any gate work, naming the loop', async () => {
-    const deps = { packs: graphOf([['a', ['b']], ['b', ['a']]]), config: {} }
+    // The route check now runs even earlier by design (an infra gap beats a
+    // gate round); with a route present the cycle refusal still precedes the
+    // param gate.
+    const deps = { packs: graphOf([['a', ['b']], ['b', ['a']]]), config: { provider: 'p', model: 'm' } }
     await expect(defineDocGenerateTool(deps as never).execute({ pack: 'a' } as never, undefined)).rejects.toThrow(/consumes cycle \(a → b → a\)/)
   })
 
   it('doc_generate lets rooted packs past the cycle gate (they fail later, for other reasons)', async () => {
-    const deps = { packs: graphOf([['a', ['b']], ['b', ['a']], ['solo', []]]), config: {} }
+    const deps = { packs: graphOf([['a', ['b']], ['b', ['a']], ['solo', []]]), config: { provider: 'p', model: 'm' } }
     // 'solo' passes the cycle refusal and dies at the materials gate instead —
     // proof the gate does not over-block rooted chains.
     await expect(defineDocGenerateTool(deps as never).execute({ pack: 'solo' } as never, undefined)).rejects.toThrow(/materials must not be empty/)

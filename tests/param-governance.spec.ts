@@ -323,8 +323,8 @@ describe('prompt: overridable-param hint', () => {
 })
 
 describe('doc_generate: confirmation gate', () => {
-  it('gates on confirm-flagged params with missing required entries; no route needed, no LLM spent', async () => {
-    const deps = await gateDeps({ provider: undefined, model: undefined })
+  it('gates on confirm-flagged params with missing required entries; zero LLM spent (the route already passed the up-front check)', async () => {
+    const deps = await gateDeps()
     const tool = defineDocGenerateTool(deps as never)
     const out = await tool.execute({ pack: 'gate-pack', materials: ['#!inline\nm'] } as never, { signal } as never) as { pendingConfirmation: boolean; missingRequired: string[]; hint: string; paramTable: Array<{ name: string; source: string; value: unknown }> }
     expect(out.pendingConfirmation).toBe(true)
@@ -338,11 +338,19 @@ describe('doc_generate: confirmation gate', () => {
     expect(limit.source).toBe('default')
   })
 
+  it('checks the route BEFORE the confirmation gate: an unset route errors on the first call instead of dying after user approval', async () => {
+    const deps = await gateDeps({ provider: undefined, model: undefined })
+    const tool = defineDocGenerateTool(deps as never)
+    await expect(tool.execute({ pack: 'gate-pack', materials: ['#!inline\nm'] } as never, { signal } as never))
+      .rejects.toThrow(/no LLM route/)
+    expect(deps.prompts).toEqual([])
+  })
+
   it('gate result survives the dsh lossless-JSON output snapshot the runner applies', async () => {
     // The real runtime snapshots every tool result before model delivery
     // (createSuccessResult → snapshotJsonValue); one explicit `undefined`
     // property anywhere poisons the whole result into INVALID_TOOL_OUTPUT.
-    const deps = await gateDeps({ provider: undefined, model: undefined })
+    const deps = await gateDeps()
     const tool = defineDocGenerateTool(deps as never)
     const out = await tool.execute({ pack: 'gate-pack', materials: ['#!inline\nm'] } as never, { signal } as never)
     expect(snapshotJsonValue(out)).not.toBeUndefined()
