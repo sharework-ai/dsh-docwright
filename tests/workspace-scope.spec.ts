@@ -88,7 +88,10 @@ describe('manifest scope/reuse declaration (pack-loader)', () => {
     expect(packs.get('cosmic-context')!.manifest).toMatchObject({ scope: 'workspace', reuse: true })
     // The sync pack is the deliberate workspace-without-reuse exception (sync is an action).
     expect(packs.get('cosmic-context-sync')!.manifest).toMatchObject({ scope: 'workspace', reuse: false })
-    expect(packs.get('cosmic-plan')!.manifest).toMatchObject({ scope: 'topic', reuse: false, materialsRoot: 'input' })
+    // The plan is the chain's addressing head: its inputs (input/requirement.md
+    // + the context upstream) are anchor-verified, so it reuses like the
+    // per-topic stages below.
+    expect(packs.get('cosmic-plan')!.manifest).toMatchObject({ scope: 'topic', reuse: true, materialsRoot: 'input' })
     // The per-topic chain stages now declare reuse: every input class is anchor-verified.
     expect(packs.get('cosmic-req')!.manifest).toMatchObject({ reuse: true })
     expect(packs.get('cosmic-func')!.manifest).toMatchObject({ reuse: true })

@@ -7,7 +7,7 @@ import { DocService } from '../src/doc-service.ts'
 import type { Issue } from '../src/issue.ts'
 import type { Pack, RuleContext } from '../src/pack.ts'
 import { loadPacks } from '../src/pack-loader.ts'
-import { defineDocGenerateTool } from '../src/tools.ts'
+import { defineDocExtractTool, defineDocGenerateTool } from '../src/tools.ts'
 import { scriptedLlm, seedContext, signal } from './support.ts'
 
 const packsRoot = fileURLToPath(new URL('../packs', import.meta.url))
@@ -182,6 +182,30 @@ describe('cosmic-context golden sample', () => {
     expect(served.reused).toBe(true)
     expect(served.reusedWithoutMaterials).toBe(true)
     expect(served.artifactPath).toBe(second.artifactPath)
+  })
+
+  it('plan (reuse: true) re-run on identical inputs reuses the green artifact', async () => {
+    const { plan } = await packs()
+    const ws = await mkdtemp(join(tmpdir(), 'docwright-plan-reuse-'))
+    const deps = {
+      packs: (await loadPacks(packsRoot, {})) as never,
+      config: { provider: 'p', model: 'm', workspaceRoot: ws, maxIterations: 3, promptTokenBudget: 60_000 } as never,
+      ctx: { llm: scriptedLlm([JSON.stringify((await packs()).context.goldenSample), JSON.stringify(plan.goldenSample), JSON.stringify(plan.goldenSample)]) },
+    }
+    const tool = defineDocGenerateTool(deps as never)
+    await seedContext(deps as never)
+    // The designed re-run flow: extract cfpTotal once (stored next to the
+    // topic output), then every generate call passes NO explicit params —
+    // so the reuse pre-check runs with matching anchors instead of the
+    // explicit-param drift skip.
+    const extract = defineDocExtractTool(deps as never)
+    await extract.execute({ pack: 'cosmic-plan', topic: 'REQ-X reuse', materials: ['#!inline\n完全相同的需求素材，需要达到70 CFPs'], extractions: { cfpTotal: { value: { value: 70, downFactor: 0.9, upFactor: 1.2 }, quote: '70 CFPs' } } } as never, { signal } as never)
+    const args = { pack: 'cosmic-plan', topic: 'REQ-X reuse', materials: ['#!inline\n完全相同的需求素材，需要达到70 CFPs'], upstream: ['context/context.json'], language: 'zh-CN', confirm: true } as never
+    const first = await tool.execute(args, { signal } as never) as { artifactPath: string; reused?: boolean }
+    expect(first.reused).toBeUndefined()
+    const second = await tool.execute(args, { signal } as never) as { reused?: boolean; artifactPath: string }
+    expect(second.reused).toBe(true)
+    expect(second.artifactPath).toBe(first.artifactPath)
   })
 
   it('no-inputs protocol: refuses with first-generation guidance when no green artifact exists', async () => {
