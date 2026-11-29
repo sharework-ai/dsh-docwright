@@ -920,6 +920,13 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args: { pack: string; materials?: unknown[]; language?: string; upstream?: unknown[]; artifactName?: string; topic?: string; maxRounds?: number; force?: boolean; params?: unknown; confirm?: boolean; confirmPolicy?: unknown }, exec) {
+      // The route check runs before ANYTHING else — pack resolution, param
+      // gates, reuse: an unset/incomplete route surfaced only after the user
+      // approved a param table (or worse, mid-chain), turning an infra gap
+      // into a wasted confirmation round. The error names every fix channel
+      // (src/route.ts), so the model settles the route with doc_set_route
+      // and re-runs this call.
+      const route = requireRoute(deps)
       const sessionPacks = await packsForSession(deps, exec as SessionWorkspaceCarrier | undefined)
       const pack = resolvePack(deps, args.pack, sessionPacks.packs)
       // Cycle refusal before any gate work (docs/designs/pack-graph.md): a
@@ -957,11 +964,13 @@ export function defineDocGenerateTool(deps: ToolDeps) {
         upstreamRecords = verified.records
       }
       // Confirmation gate (docs/designs/params-and-chain-contract.md): zero
-      // LLM cost — resolved before the route check. Explicit params always
-      // gate; confirm-flagged params gate until confirmed at the chain head,
-      // after which downstream stages inherit the recorded values. Params and
-      // naming resolve BEFORE the reuse pre-check, so a chained reuse hit can
-      // verify the receipt's upstream anchors and the addressed artifact name.
+      // LLM cost — and the route was already checked at the top of execute,
+      // so an approved table never dies on an infra gap. Explicit params
+      // always gate; confirm-flagged params gate until confirmed at the
+      // chain head, after which downstream stages inherit the recorded
+      // values. Params and naming resolve BEFORE the reuse pre-check, so a
+      // chained reuse hit can verify the receipt's upstream anchors and the
+      // addressed artifact name.
       let overrides = normalizeParams(args.params)
       const paramsProvided = overrides !== undefined && Object.keys(overrides).length > 0
       const paramsBase = mergeUpstreamParams(upstreamRecords)
@@ -1213,7 +1222,6 @@ export function defineDocGenerateTool(deps: ToolDeps) {
           throw new Error(`upstream artifacts fail validation under the new params (${failures.join('; ')}); pack "${pack.manifest.name}" paramDriftPolicy is "revalidate" — regenerate the upstream under the new params or revert the param change`)
         }
       }
-      const route = requireRoute(deps)
       const llm = createLlmPort(deps.ctx as never, route)
       const result = await generateDocument({
         pack,

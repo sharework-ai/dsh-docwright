@@ -8,7 +8,7 @@ docwright 每次生成文档都要调用模型,所以插件配置里必须有 `p
 
 **doc_packs 的 `llm` 区块——事前。** 输出多一个 `llm` 字段:`configured`(路由是否完整,provider 和 model 都非空才算完整)、配置好后附 `provider`/`model`;配置不完整时属于同一档——附已设置的那一半和 `missing`(缺的是哪个字段);`activeProviders` 列出本机当前真正可用的 provider 路由(来自宿主 LLM 运行时的目录,读不到就省略);完整配置但 provider 已从本机掉线时附 `warning`;不完整时附 `fix` 和 `announce` 两条说明。模型在第一次 doc_generate 之前调用 doc_packs 就能看到路由缺口,提前把话说清楚,而不是等失败后再补救。
 
-**doc_generate 的报错——事后但自带指路。** 路由未配置的报错写全三件事:原因、所有可行的修复办法(doc_set_route、设置面板、手改 profile patch)、本机可用的 provider 列表,并提醒先看 doc_packs 的 `llm` 区块。模型拿到这一条报错就能直接行动,不需要再翻文件系统。
+**doc_generate 的报错——事后但自带指路。** 路由检查是 doc_generate 的第一步,排在参数确认门之前:路由残缺时当场报错,不会先弹一张参数确认表、用户批完才死在基础设施上。报错写全三件事:原因、所有可行的修复办法(doc_set_route、设置面板、手改 profile patch)、本机可用的 provider 列表,并提醒先看 doc_packs 的 `llm` 区块。模型拿到这一条报错就能直接行动,不需要再翻文件系统。
 
 **doc_set_route——自助修复。** 模型传 `provider` 和 `model`,工具先做两道校验:provider 必须在本机 active providers 里,填错直接拒绝并列出可选值;model 尽力对 provider 的模型目录核一遍(带 8 秒超时,查不到就算了,第一次生成会兜底报错),目录里没有的模型名也直接拒绝并列出目录条目。校验过了就写盘,不需要确认表(见下)。写入是**成对覆盖**:provider 和 model 两个字段一起被调用参数替换,配置缺一半时也一样——不存在"只补缺的那个、保留另一个"的合并,残缺配置被整体覆盖成一对完整的。
 
