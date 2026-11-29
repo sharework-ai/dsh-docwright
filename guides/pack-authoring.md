@@ -97,8 +97,10 @@ down on re-apply — never skip the `pack:check` step before reloading.
 Tiers shadow by name (builtin → packsDir → extraPacksDir → workspace, later
 same-name wins), so the SAME pack can exist in several directories with
 different content. Before editing an existing pack, locate the copy that is
-actually live — `doc_packs` reports each pack's `origin` (tier) and `dir`
-(the directory the active copy loads from); edit THAT directory.
+actually live — `doc_packs` reports each pack's `origin` (tier), and a call
+with `includeDir: true` adds `dir`, the directory the active copy loads
+from (the parameter exists because selection calls skip the paths to keep
+the listing lean); edit THAT directory.
 
 - `origin: workspace` → `<workspaceRoot>/.docwright/packs/<name>/` — the
   live-edit tier: the next generation call picks the change up, no reload.

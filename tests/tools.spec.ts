@@ -51,14 +51,17 @@ describe('doc_packs tool', () => {
     expect(plan.description.length).toBeGreaterThan(0)
   })
 
-  it('exposes origin and the active copy directory per pack (edit-the-live-copy guidance)', async () => {
+  it('reports origin by default and dir only when includeDir is set (context economy)', async () => {
     const deps = await makeDeps()
     const tool = defineDocPacksTool(deps)
-    const listing = await tool.execute({} as never, { signal } as never) as { packs: Array<{ name: string; origin: string; dir: string }> }
-    const plan = listing.packs.find(p => p.name === 'cosmic-plan')!
+    const plain = await tool.execute({} as never, { signal } as never) as { packs: Array<{ name: string; origin: string; dir?: string }> }
+    const plan = plain.packs.find(p => p.name === 'cosmic-plan')!
     expect(plan.origin).toBe('builtin')
-    expect(plan.dir).toContain('packs')
-    expect(plan.dir.endsWith('cosmic-plan')).toBe(true)
+    expect(plan.dir).toBeUndefined()
+    const withDirs = await tool.execute({ includeDir: true } as never, { signal } as never) as { packs: Array<{ name: string; dir?: string }> }
+    const plan2 = withDirs.packs.find(p => p.name === 'cosmic-plan')!
+    expect(plan2.dir).toContain('packs')
+    expect(plan2.dir!.endsWith('cosmic-plan')).toBe(true)
   })
 
   it('renders its value as text content', async () => {
