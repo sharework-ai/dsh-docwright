@@ -74,7 +74,16 @@ export function assertValueMatches(spec: ParamSpec, name: string, value: unknown
       : typeof value === spec.type
   if (!typeOk) {
     const article = spec.type === 'object' ? 'an' : 'a'
-    throw new Error(`${where} must be ${article} ${spec.type} (got ${describeValue(value)}; fix: pass a ${spec.type} value or omit it to use the declared default)`)
+    // Real-session finding: the tool description's only params example uses
+    // the object wrapper, so models wrap scalar values the same way
+    // ({"targetIndex": {"value": 1}} → five identical failures). When a
+    // scalar param receives a {"value": ...}-shaped object, name the
+    // wrapper explicitly and show the exact passing shape.
+    const wrapperHint = spec.type !== 'object' && typeof value === 'object' && value !== null && !Array.isArray(value)
+      && Object.keys(value as Record<string, unknown>).length > 0 && 'value' in (value as Record<string, unknown>)
+      ? `; scalar params take the BARE value ({"${name}": <${spec.type}>}) — the {"${name}": {"value": ...}} wrapper exists only for object params`
+      : ''
+    throw new Error(`${where} must be ${article} ${spec.type} (got ${describeValue(value)}${wrapperHint}; fix: pass a ${spec.type} value or omit it to use the declared default)`)
   }
   if (spec.enum !== undefined && !spec.enum.includes(value as never)) {
     throw new Error(`${where} must be one of [${spec.enum.map(v => JSON.stringify(v)).join(', ')}]`)
@@ -89,6 +98,12 @@ export function assertValueMatches(spec: ParamSpec, name: string, value: unknown
 function describeValue(value: unknown): string {
   if (Array.isArray(value)) return 'an array'
   if (typeof value === 'string') return JSON.stringify(value)
+  // "[object Object]" tells the model nothing; a JSON excerpt shows WHICH
+  // object arrived (e.g. the wrapper) and the wrapperHint above completes it.
+  if (typeof value === 'object' && value !== null) {
+    const text = JSON.stringify(value) ?? String(value)
+    return text.length > 60 ? `the object ${text.slice(0, 57)}…` : `the object ${text}`
+  }
   return String(value)
 }
 

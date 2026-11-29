@@ -165,7 +165,14 @@ export function createRuleEngine(pack: Pack, language: string): (artifact: unkno
           issues.push({ ruleId: rule.id, severity: rule.severity, jsonPath: found.jsonPath, message: found.message, ...(found.snapshot === undefined ? {} : { snapshot: found.snapshot }), suggestion: rule.suggestion })
         }
       } catch (error) {
-        throw new Error(`rule ${rule.id} crashed: ${(error as Error).message}`)
+        // A rule crash is a pack-code failure, not an artifact defect: no
+        // repair round can fix it, so this fails loud immediately instead of
+        // burning the loop. Real-session finding (plan/func-id-case,
+        // "arr is not defined"): a stale workspace-tier pack copy shadowed
+        // the installed pack under the SAME version — the message names the
+        // loaded directory so the stale copy is findable, and the fix
+        // targets the copy, not the document.
+        throw new Error(`rule ${rule.id} crashed in pack "${pack.manifest.name}" v${pack.manifest.version} (loaded from ${pack.dir}): ${(error as Error).message}. This is a pack-code failure, not an artifact defect — repair rounds cannot fix it. Usual cause: this pack copy is stale or corrupt (a workspace/.docwright/packs copy shadowing the installed pack under the same version, or a partially updated install); fix: diff the loaded directory against the pack source / market copy, remove or refresh the stale copy, reload, then re-run`)
       }
     }
     return issues

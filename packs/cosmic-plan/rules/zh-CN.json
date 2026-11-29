@@ -33,7 +33,7 @@
       "管理",
       "系统"
     ],
-    "suggestion": "一级功能名称不得使用“管理/处理/系统/manage/process/system”等泛化词：改用具体的业务对象+动作命名，如“添加收藏”。"
+    "suggestion": "一级功能名称不得使用“管理/处理/系统/manage/process/system”等泛化词：改用具体的业务对象+动作命名，如“重置密码”。"
   },
   {
     "id": "plan/l2-name-forbidden-keywords",
@@ -51,7 +51,7 @@
       "管理",
       "系统"
     ],
-    "suggestion": "二级功能名称不得使用“管理/处理/系统/manage/process/system”等泛化词：改用具体的业务对象+动作命名，如“删除收藏”。"
+    "suggestion": "二级功能名称不得使用“管理/处理/系统/manage/process/system”等泛化词：改用具体的业务对象+动作命名，如“变更手机号”。"
   },
   {
     "id": "plan/l3-name-forbidden-keywords",

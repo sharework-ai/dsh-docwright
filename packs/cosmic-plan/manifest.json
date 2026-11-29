@@ -1,6 +1,6 @@
 {
   "name": "cosmic-plan",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": {
     "zh": "COSMIC 功能点估算计划：给定一条需求与合格的项目上下文，规划要新增或修改哪些模块——每个被修改的叶子模块成为一个功能，带层级化命名与 CFP 估算（消费合格的 cosmic-context 产物；requires topic——每话题一条需求）。",
     "en": "COSMIC function-point estimation plan: given one requirement and the green project context, plan which modules to add or modify — each changed leaf module becomes one function with hierarchical names and estimated CFPs (consumes a green cosmic-context artifact; requires topic — one requirement per topic)."
@@ -57,8 +57,8 @@
       "required": true,
       "confirm": true,
       "description": {
-        "zh": "总 CFP 预算 {value, downFactor, upFactor}：totalCfps 必须落在 [value*downFactor, value*upFactor] 内（rule plan/cfp-total-band）；无论 downFactor 多小，tech 阶段的总数都不会低于其计划估计值；无默认值——通过 params 声明，下游阶段沿链继承；可抽取：在需求文档中写明预算并用 doc_extract_params 附逐字引文（如 quote: 'the expected CFPs is 70'）——没有引文的预算不得凭空捏造",
-        "en": "Total CFP budget {value, downFactor, upFactor}: totalCfps must fall inside [value*downFactor, value*upFactor] (rule plan/cfp-total-band); the tech stage never totals below its planned estimate regardless of downFactor; no default — state the budget via params, downstream stages inherit it; extractable: state it in the requirement doc and run doc_extract_params with a verbatim quote (e.g. quote: 'the expected CFPs is 70') — an unquoted budget must not be invented"
+        "zh": "总 CFP 预算 {value, downFactor, upFactor}：totalCfps 必须落在 [value*downFactor, value*upFactor] 内（rule plan/cfp-total-band）；无论 downFactor 多小，tech 阶段的总数都不会低于其计划估计值；无默认值——通过 params 声明，下游阶段沿链继承；可抽取：在需求文档中写明预算并用 doc_extract_params 附逐字引文（如 quote: 'the expected CFPs is 70'）——“至少 N”这类下限语义用 downFactor: 1.0 表达（预算带变为 [N, N*upFactor]，总数不会落到 N 以下）；没有引文的预算不得凭空捏造",
+        "en": "Total CFP budget {value, downFactor, upFactor}: totalCfps must fall inside [value*downFactor, value*upFactor] (rule plan/cfp-total-band); the tech stage never totals below its planned estimate regardless of downFactor; no default — state the budget via params, downstream stages inherit it; extractable: state it in the requirement doc and run doc_extract_params with a verbatim quote (e.g. quote: 'the expected CFPs is 70') — express an \"at least N\" floor semantics with downFactor: 1.0 (the band becomes [N, N*upFactor], so the total never lands below N); an unquoted budget must not be invented"
       },
       "extractable": true
     },

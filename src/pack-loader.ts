@@ -36,6 +36,16 @@ export interface ShadowedCopy {
   readonly activeOrigin: Pack['origin']
   readonly activeDir: string
   readonly activeVersion: string
+  /**
+   * true when the shadowed copy's CONTENT equals the active copy's content
+   * (manifest + schema + rules + functions source); false flags the
+   * same-version stale-copy trap — identical version strings prove nothing
+   * about content (real session: a stale workspace copy kept an old
+   * crash-prone rule under the same version and shadowed the fixed
+   * install). Absent when the two copies are the same directory (no
+   * shadowing happened at all).
+   */
+  readonly contentMatchesActive?: boolean
 }
 
 interface RawPackDirs {
