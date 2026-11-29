@@ -16,20 +16,35 @@ import type { ConfigEditorLike } from './params-writes.ts'
  * sandbox escalation to get a route working.
  */
 
-/** Whether docwright can generate at all (provider + model both set). */
-export interface RouteStatus {
-  readonly configured: boolean
-  readonly provider?: string
-  readonly model?: string
-}
+/** Whether docwright can generate at all (provider + model both set). Not
+ * configured covers BOTH states the tools must treat identically — fully
+ * unset, and half-set (one field present, the other missing): a half-set
+ * config cannot generate, so it rides the same direct-write path, and
+ * `missing` names the absent field(s) while `provider`/`model` carry the
+ * half that IS set (both absent when nothing was configured). */
+export type RouteStatus =
+  | { readonly configured: true; readonly provider: string; readonly model: string }
+  | {
+    readonly configured: false
+    readonly missing: readonly ('provider' | 'model')[]
+    readonly provider?: string
+    readonly model?: string
+  }
 
 /** Read the effective route from config; trimming guards copy-paste whitespace. */
 export function routeStatusOf(config: Config): RouteStatus {
   const provider = typeof config.provider === 'string' ? config.provider.trim() : ''
   const model = typeof config.model === 'string' ? config.model.trim() : ''
-  return provider.length > 0 && model.length > 0
-    ? { configured: true, provider, model }
-    : { configured: false }
+  if (provider.length > 0 && model.length > 0) return { configured: true, provider, model }
+  const missing: ('provider' | 'model')[] = []
+  if (provider.length === 0) missing.push('provider')
+  if (model.length === 0) missing.push('model')
+  return {
+    configured: false,
+    missing,
+    ...(provider.length > 0 ? { provider } : {}),
+    ...(model.length > 0 ? { model } : {}),
+  }
 }
 
 /**
@@ -118,11 +133,19 @@ export function catalogPreview(ids: readonly string[], max = 8): string {
  * is the post-save report, mirrored in doc_set_route's result copy.
  */
 export function routeUnsetError(config: Config, ctx: object): Error {
+  const status = routeStatusOf(config)
   const providers = activeProvidersOf(ctx)
   const patch = patchPathOf(ctx)
+  // Precise state naming: fully unset and half-set read differently, so the
+  // model knows exactly which field to complete (the write itself replaces
+  // the pair as a whole).
+  const missing = status.configured ? [] : status.missing
+  const head = missing.length === 2
+    ? 'docwright has no LLM route (config.provider and config.model are unset)'
+    : `docwright's LLM route is incomplete (${missing.map(f => `config.${f}`).join(' and ')} missing${status.provider !== undefined ? `; provider is set to "${status.provider}"` : ''}${status.model !== undefined ? `; model is set to "${status.model}"` : ''})`
   const parts = [
-    'docwright has no LLM route (config.provider / config.model unset) — doc_generate cannot run (cause: every generation is a model call, so provider and model must be configured first',
-    'fix: call doc_set_route { provider, model } — the validated write is immediate (no confirmation table), and you report the resulting route to the user right after; alternatives: the user sets provider/model in the Docwright settings panel, or config.provider/config.model is added to the profile patch' + (patch === undefined ? '' : ` (${patch})`),
+    `${head} — doc_generate cannot run (cause: every generation is a model call, so provider and model must both be set`,
+    'fix: call doc_set_route { provider, model } — the validated write is immediate (no confirmation table) and replaces both fields as a pair, completing a half-set config; you report the resulting route to the user right after; alternatives: the user sets provider/model in the Docwright settings panel, or config.provider/config.model is added to the profile patch' + (patch === undefined ? '' : ` (${patch})`),
     providers.length > 0 ? `active providers on this host: ${providers.join(', ')}` : '',
     'preflight: doc_packs reports this same status under `llm` — check it BEFORE the first generate so the route is settled as part of the flow instead of failing mid-task',
   ]

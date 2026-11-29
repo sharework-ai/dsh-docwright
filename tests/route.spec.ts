@@ -19,11 +19,11 @@ function makeDeps(config: Config, ctx: object): ToolDeps {
 }
 
 describe('routeStatusOf', () => {
-  it('is unconfigured when provider or model is missing', () => {
-    expect(routeStatusOf(makeConfig())).toEqual({ configured: false })
-    expect(routeStatusOf(makeConfig({ provider: 'p' }))).toEqual({ configured: false })
-    expect(routeStatusOf(makeConfig({ model: 'm' }))).toEqual({ configured: false })
-    expect(routeStatusOf(makeConfig({ provider: '  ', model: 'm' }))).toEqual({ configured: false })
+  it('is unconfigured when provider or model is missing, naming what is absent', () => {
+    expect(routeStatusOf(makeConfig())).toEqual({ configured: false, missing: ['provider', 'model'] })
+    expect(routeStatusOf(makeConfig({ provider: 'p' }))).toEqual({ configured: false, missing: ['model'], provider: 'p' })
+    expect(routeStatusOf(makeConfig({ model: 'm' }))).toEqual({ configured: false, missing: ['provider'], model: 'm' })
+    expect(routeStatusOf(makeConfig({ provider: '  ', model: 'm' }))).toEqual({ configured: false, missing: ['provider'], model: 'm' })
   })
 
   it('is configured with trimmed values when both are set', () => {
@@ -72,13 +72,19 @@ describe('configEditorOf', () => {
 })
 
 describe('routeUnsetError', () => {
-  it('names the fix channels, active providers, and the preflight habit', () => {
+  it('names the fix channels, active providers, and the preflight habit when fully unset', () => {
     const error = routeUnsetError(makeConfig(), makeCtx({ listProviders: () => [{ id: 'zai-coding-cn' }] }, { documentPath: 'C:\\p\\cordis.patch.yml', entries: () => [], edit: async () => {} }))
-    expect(error.message).toContain('no LLM route')
+    expect(error.message).toContain('no LLM route (config.provider and config.model are unset)')
     expect(error.message).toContain('doc_set_route')
     expect(error.message).toContain('C:\\p\\cordis.patch.yml')
     expect(error.message).toContain('active providers on this host: zai-coding-cn')
     expect(error.message).toContain('doc_packs reports this same status under `llm`')
+  })
+
+  it('names the missing field and the set half when the config is half-set', () => {
+    const error = routeUnsetError(makeConfig({ provider: 'zai-coding-cn' }), makeCtx())
+    expect(error.message).toContain('route is incomplete (config.model missing; provider is set to "zai-coding-cn")')
+    expect(error.message).toContain('completing a half-set config')
   })
 })
 
@@ -92,6 +98,15 @@ describe('doc_packs llm section', () => {
     expect(String(out.llm.announce)).toContain('user request')
     expect(String(out.llm.announce)).toContain('how to change it')
     expect(out.llm.warning).toBeUndefined()
+  })
+
+  it('reports a half-set config with the present half and the missing field', async () => {
+    const tool = defineDocPacksTool(makeDeps(makeConfig({ provider: 'zai-coding-cn' }), makeCtx({ listProviders: () => [{ id: 'zai-coding-cn' }] })))
+    const out = await tool.execute({} as never, { signal } as never) as { llm: Record<string, unknown> }
+    expect(out.llm.configured).toBe(false)
+    expect(out.llm.provider).toBe('zai-coding-cn')
+    expect(out.llm.missing).toEqual(['model'])
+    expect(String(out.llm.fix)).toContain('completing a half-set config')
   })
 
   it('reports the configured route and warns when the provider dropped off the host', async () => {
@@ -154,8 +169,20 @@ describe('doc_set_route tool', () => {
     const out = await tool.execute({ provider: 'p', model: 'm' } as never, { signal } as never) as { status: string; note: string; previous?: string }
     expect(out.status).toBe('saved')
     expect(out.previous).toBeUndefined()
-    expect(String(out.note)).toContain('first-time setup wrote immediately')
+    expect(String(out.note)).toContain('missing or incomplete')
     expect(String(out.note)).toContain('tell the user')
+    expect(calls).toEqual([{ change: { provider: 'p', model: 'm' } }])
+    expect(config.provider).toBe('p')
+    expect(config.model).toBe('m')
+  })
+
+  it('treats a half-set config like unset: immediate whole-pair overwrite', async () => {
+    const { editor, calls } = makeEditor()
+    const config = makeConfig({ provider: 'old' })
+    const tool = defineDocSetRouteTool(makeDeps(config, makeCtx({ listProviders: () => [{ id: 'p' }] }, editor)))
+    const out = await tool.execute({ provider: 'p', model: 'm' } as never, { signal } as never) as { status: string; previous?: string }
+    expect(out.status).toBe('saved')
+    expect(out.previous).toBeUndefined()
     expect(calls).toEqual([{ change: { provider: 'p', model: 'm' } }])
     expect(config.provider).toBe('p')
     expect(config.model).toBe('m')
