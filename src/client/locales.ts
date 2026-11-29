@@ -36,7 +36,7 @@ export const en = {
   saving: 'Saving…',
   saved: 'Saved. Future generations use the new value; existing artifacts are unchanged.',
   saveConfig: 'Save settings',
-  configHint: 'Changes apply immediately and survive restarts. provider and model only affect future generations.',
+  configHint: 'Changes apply only after you click "Save settings" below; saved settings apply immediately and survive restarts. provider and model only affect future generations.',
   inherited: 'default',
   configured: 'configured',
   unset: 'not set',
@@ -99,6 +99,7 @@ export const en = {
   suiteWorkspaceMixed: 'These members live in the workspace and are NOT removed by this delete (remove them in the session): {packs}',
   suiteDeletedDone: 'Deleted: {packs}.',
   suiteFillHint: 'Members are missing. Ask the session: doc_market_install { "suite": "<name>" } installs the rest.',
+  suiteBuiltinHint: 'Suite members run from builtin copies bundled with the plugin; none is managed in the packs dir.',
   confirmForceUpdate: 'Update anyway',
   // Pack relationship graph (docs/designs/pack-graph.md), bottom of the packs view.
   graphToggle: 'Pack relationship graph',
@@ -171,7 +172,7 @@ export const zh: Record<string, string> = {
   saving: '保存中…',
   saved: '已保存。之后的生成使用新值，已有产物不变。',
   saveConfig: '保存设置',
-  configHint: '改动即时生效，重启后仍保留。provider 和 model 只影响之后的生成，不影响已有产物。',
+  configHint: '改动后需点击下方的「保存设置」按钮才会生效；保存后立即生效，重启仍保留。provider 和 model 只影响之后的生成，不影响已有产物。',
   inherited: '默认',
   configured: '已配置',
   unset: '未设置',
@@ -231,6 +232,7 @@ export const zh: Record<string, string> = {
   suiteWorkspaceMixed: '以下成员位于工作区，本页删除不会移除它们（请在会话中删除）：{packs}',
   suiteDeletedDone: '已删除：{packs}。',
   suiteFillHint: '成员未装齐。请在会话中执行 doc_market_install { "suite": "<名称>" } 补齐。',
+  suiteBuiltinHint: '套件成员以内置副本运行，不在 packsDir 目录。',
   confirmForceUpdate: '仍要更新',
   // 包关系图谱（docs/designs/pack-graph.md），包视图底部。
   graphToggle: '包关系图谱',

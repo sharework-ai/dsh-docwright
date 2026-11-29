@@ -13854,7 +13854,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			saving: "Saving…",
 			saved: "Saved. Future generations use the new value; existing artifacts are unchanged.",
 			saveConfig: "Save settings",
-			configHint: "Changes apply immediately and survive restarts. provider and model only affect future generations.",
+			configHint: "Changes apply only after you click \"Save settings\" below; saved settings apply immediately and survive restarts. provider and model only affect future generations.",
 			inherited: "default",
 			configured: "configured",
 			unset: "not set",
@@ -13912,6 +13912,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			suiteWorkspaceMixed: "These members live in the workspace and are NOT removed by this delete (remove them in the session): {packs}",
 			suiteDeletedDone: "Deleted: {packs}.",
 			suiteFillHint: "Members are missing. Ask the session: doc_market_install { \"suite\": \"<name>\" } installs the rest.",
+			suiteBuiltinHint: "Suite members run from builtin copies bundled with the plugin; none is managed in the packs dir.",
 			confirmForceUpdate: "Update anyway",
 			graphToggle: "Pack relationship graph",
 			graphIntro: "Arrows run upstream → downstream (consumed → consumer). Red edges: consumes cycles · dashed red nodes: consumed but not installed · dimmed: disabled · colored dots: suite membership. Click a node to jump to its card.",
@@ -13980,7 +13981,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			saving: "保存中…",
 			saved: "已保存。之后的生成使用新值，已有产物不变。",
 			saveConfig: "保存设置",
-			configHint: "改动即时生效，重启后仍保留。provider 和 model 只影响之后的生成，不影响已有产物。",
+			configHint: "改动后需点击下方的「保存设置」按钮才会生效；保存后立即生效，重启仍保留。provider 和 model 只影响之后的生成，不影响已有产物。",
 			inherited: "默认",
 			configured: "已配置",
 			unset: "未设置",
@@ -14038,6 +14039,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			suiteWorkspaceMixed: "以下成员位于工作区，本页删除不会移除它们（请在会话中删除）：{packs}",
 			suiteDeletedDone: "已删除：{packs}。",
 			suiteFillHint: "成员未装齐。请在会话中执行 doc_market_install { \"suite\": \"<名称>\" } 补齐。",
+			suiteBuiltinHint: "套件成员以内置副本运行，不在 packsDir 目录。",
 			confirmForceUpdate: "仍要更新",
 			graphToggle: "包关系图谱",
 			graphIntro: "箭头从上游指向下游（被依赖 → 依赖方）。红边：循环依赖 · 红色虚框：被依赖但未安装 · 置灰：已停用 · 彩色圆点：所属套件。点击节点可跳到对应卡片。",
@@ -14765,7 +14767,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			return (0, react.createElement)("div", {
 				id: suiteAnchorId(suite.name),
 				className: card
-			}, (0, react.createElement)("div", { className: suiteHead }, (0, react.createElement)("span", { className: `${name$1} text-[0.95rem]` }, `${suite.org !== void 0 && suite.org !== "" ? `${suite.org}/` : ""}${suite.name}@v${suite.version}`), suite.incomplete ? (0, react.createElement)("span", { className: smallMuted }, t("suiteFillHint")) : null), (0, react.createElement)("div", { className: `${desc} mb-1` }, resolveText(suite.description)), (0, react.createElement)("div", null, (0, react.createElement)("div", { className: `${muted} mt-1 flex gap-1.5 flex-wrap items-center` }, (0, react.createElement)("span", {
+			}, (0, react.createElement)("div", { className: suiteHead }, (0, react.createElement)("span", { className: `${name$1} text-[0.95rem]` }, `${suite.org !== void 0 && suite.org !== "" ? `${suite.org}/` : ""}${suite.name}@v${suite.version}`), suite.incomplete ? (0, react.createElement)("span", { className: smallMuted }, suite.builtinOnly ? t("suiteBuiltinHint") : t("suiteFillHint")) : null), (0, react.createElement)("div", { className: `${desc} mb-1` }, resolveText(suite.description)), (0, react.createElement)("div", null, (0, react.createElement)("div", { className: `${muted} mt-1 flex gap-1.5 flex-wrap items-center` }, (0, react.createElement)("span", {
 				title: t("colMembers"),
 				className: "inline-flex items-center"
 			}, icon(SUITE_ICON_PATH)), suite.members.map((m) => {
@@ -14881,6 +14883,10 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 					}
 					const draft = drafts[e.key];
 					if (draft === void 0 || draft === (e.value === void 0 ? "" : String(e.value))) continue;
+					if (e.type === "array") {
+						patch[e.key] = draft === "" ? void 0 : draft.split(",").map((item) => item.trim()).filter((item) => item.length > 0);
+						continue;
+					}
 					patch[e.key] = e.type === "number" ? Number(draft) : draft === "" ? void 0 : draft;
 				}
 				if (Object.keys(patch).length === 0) return;

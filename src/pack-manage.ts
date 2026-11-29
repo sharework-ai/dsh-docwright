@@ -1112,6 +1112,12 @@ export interface SuiteStatus {
   readonly members: readonly SuiteMemberStatus[]
   /** True when at least one member pack is not installed. */
   readonly incomplete: boolean
+  /** True when EVERY member's only local presence is the plugin's builtin
+   * tier. The suite lanes (update/delete) require a packsDir dir per member,
+   * so none of them can act on such a suite — the UI swaps the fill hint for
+   * a builtin-source note instead of pointing at an install this deployment
+   * has deliberately declined. */
+  readonly builtinOnly: boolean
   readonly updateAvailable: boolean
 }
 
@@ -1187,6 +1193,9 @@ export async function checkSuiteStatus(deps: {
       org: suite.org,
       members,
       incomplete: members.some(m => m.localVersion === undefined),
+      // Builtin-only means every member's active copy is the bundled one:
+      // no packsDir/workspace placement the suite lanes could act on.
+      builtinOnly: suite.members.length > 0 && suite.members.every(m => deps.packs.get(m)?.origin.kind === 'builtin'),
       updateAvailable: members.some(m => m.updateAvailable),
     }
   })
@@ -1225,6 +1234,9 @@ function statusesFromRecord(record: readonly LocalSuiteEntry[], marketVersions: 
       tags: [],
       org: '',
       members,
+      // Offline record rows describe managed placements (suites.json is
+      // written by the lanes/backfill only) — they never claim builtin-only.
+      builtinOnly: false,
       incomplete: false,
       updateAvailable: false,
     }

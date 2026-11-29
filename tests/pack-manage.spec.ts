@@ -1051,6 +1051,25 @@ describe('checkSuiteStatus', () => {
       { name: 'wp', missing: true, updateAvailable: false },
       { name: 'ghost', missing: true, updateAvailable: false },
     ])
+    // Mixed placements (one managed, one builtin, one absent) are not
+    // builtin-only: the fill hint stays, the suite lane could still act on
+    // the managed member.
+    expect(suite.builtinOnly).toBe(false)
+  })
+
+  it('flags a suite whose members are all builtin copies instead of pointing at an install', async () => {
+    const fx = await managedFixture()
+    marketStack.push(fx)
+    const market = await suiteMarketServer([], [{ name: 's', version: '1', members: ['wp'] }])
+    marketStack.push(market)
+    const suites = await checkSuiteStatus({ packs: fx.packs, packsDir: fx.packsDir, marketUrl: market.url })
+    const suite = suites.find(s => s.name === 's')!
+    // wp's only presence is the bundled copy: the suite lanes cannot reach
+    // it (update/delete need a packsDir dir), so the row stays incomplete
+    // but reads builtin-only — the UI swaps the fill hint for a note.
+    expect(suite.builtinOnly).toBe(true)
+    expect(suite.incomplete).toBe(true)
+    expect(suite.members[0]).toMatchObject({ name: 'wp', missing: true, updateAvailable: false })
   })
 
   it('answers an empty list on an old market and marketUnreachable when unreachable', async () => {

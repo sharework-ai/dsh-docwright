@@ -703,7 +703,9 @@ function SuiteCard(props: { suite: UiSuiteStatus; packs: readonly UiPackEntry[];
     h('div', { className: suiteHead },
       h('span', { className: `${name} text-[0.95rem]` },
         `${suite.org !== undefined && suite.org !== '' ? `${suite.org}/` : ''}${suite.name}@v${suite.version}`),
-      suite.incomplete ? h('span', { className: smallMuted }, t('suiteFillHint')) : null),
+      suite.incomplete
+        ? h('span', { className: smallMuted }, suite.builtinOnly ? t('suiteBuiltinHint') : t('suiteFillHint'))
+        : null),
     h('div', { className: `${desc} mb-1` }, resolveText(suite.description)),
     h('div', null,
       h('div', { className: `${muted} mt-1 flex gap-1.5 flex-wrap items-center` },
@@ -817,6 +819,12 @@ function ConfigView(props: { payload: ParamsPayload; t: Translate; lang: 'zh' | 
       }
       const draft = drafts[e.key]
       if (draft === undefined || draft === (e.value === undefined ? '' : String(e.value))) continue
+      // Array entries (disabledPacks) read as a comma list and must save as a
+      // real array — the schema rejects the raw string at load time.
+      if (e.type === 'array') {
+        patch[e.key] = draft === '' ? undefined : draft.split(',').map(item => item.trim()).filter(item => item.length > 0)
+        continue
+      }
       patch[e.key] = e.type === 'number' ? Number(draft) : draft === '' ? undefined : draft
     }
     if (Object.keys(patch).length === 0) return

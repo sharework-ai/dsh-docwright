@@ -218,6 +218,10 @@ export interface UiSuiteStatus {
   org?: string
   members: readonly UiSuiteMember[]
   incomplete: boolean
+  /** True when every member's only copy is the plugin's builtin tier — the
+   * suite lanes cannot reach it, so the card shows a builtin note instead of
+   * the install hint. */
+  builtinOnly: boolean
   updateAvailable: boolean
 }
 
