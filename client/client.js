@@ -13887,7 +13887,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			enableDone: "Enabled.",
 			deleteBtn: "Delete",
 			confirmDelete: "Confirm delete",
-			confirmDeleteBreaks: "Confirm delete ({packs} consume it — their chains break)",
+			confirmDeleteBreaks: "Deleting breaks the chains of: {packs}. Confirm to delete anyway",
 			deleteIrrecoverable: "Not on the pack market: deleting cannot be undone by reinstalling (the copy is kept in .trash and can be restored by hand)",
 			workspaceDeleteHint: "Workspace-tier packs are not deleted here: this pack lives under the session workspace's .docwright/packs/ — the session's own files. Ask the assistant in a session on that workspace to remove the directory ({root}), or delete it yourself and refresh this page.",
 			updatedDone: "Updated to v{version}.",
@@ -14013,7 +14013,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			enableDone: "已启用。",
 			deleteBtn: "删除",
 			confirmDelete: "确认删除",
-			confirmDeleteBreaks: "确认删除（{packs} 消费它，删除将断链）",
+			confirmDeleteBreaks: "删除会打断这些包的链路：{packs}。确认仍要删除",
 			deleteIrrecoverable: "该包未收录在 pack 市场，删除后无法重新安装（会先移入 .trash 留底，可手工找回）",
 			workspaceDeleteHint: "工作区级的包不在此页删除：它位于会话工作区的 .docwright/packs/ 下，属于会话自己的文件。请在会话里让助手删除该目录（{root}），或自行移除后刷新本页。",
 			updatedDone: "已更新到 v{version}。",
@@ -14669,7 +14669,11 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 			const compatBlocked = error?.code === "compatBreak";
 			const checkLabel = props.checked && props.laneState === "checking" ? t("checking") : updateAvailable ? armed === "update" ? compatBlocked ? t("confirmForceUpdate") : t("confirmUpdate") : t("updateBtn") : t("checkForUpdates");
 			const rendered = rendered_error(error, props.lang);
-			return (0, react.createElement)("span", { className: "inline-flex gap-2 items-center" }, standing !== null ? (0, react.createElement)("span", { className: smallMuted }, standing) : null, (0, react.createElement)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+			const warnings = [];
+			if (armed === "delete" && props.checked && props.status !== void 0 && !props.status.onMarket) warnings.push((0, react.createElement)("span", { key: "irrecoverable" }, t("deleteIrrecoverable")));
+			if (armed === "delete" && props.consumers.length > 0) warnings.push((0, react.createElement)("span", { key: "delete-breaks" }, fill(t("confirmDeleteBreaks"), { packs: props.consumers.join(", ") })));
+			if (armed === "disable" && props.consumers.length > 0) warnings.push((0, react.createElement)("span", { key: "disable-breaks" }, fill(t("confirmDisableBreaks"), { packs: props.consumers.join(", ") })));
+			return (0, react.createElement)(react.Fragment, null, (0, react.createElement)("span", { className: "inline-flex gap-2 items-center flex-wrap" }, standing !== null ? (0, react.createElement)("span", { className: smallMuted }, standing) : null, (0, react.createElement)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 				size: "sm",
 				variant: "ghost",
 				disabled: busy || props.checked && props.laneState === "checking",
@@ -14682,7 +14686,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 					if (armed !== "delete" && !props.checked) props.check(props.pack.name);
 					armed === "delete" ? run("delete") : setArmed("delete");
 				}
-			}, armed === "delete" ? props.consumers.length > 0 ? fill(t("confirmDeleteBreaks"), { packs: props.consumers.join(", ") }) : t("confirmDelete") : t("deleteBtn")), armed === "delete" && props.checked && props.status !== void 0 && !props.status.onMarket ? (0, react.createElement)("span", { className: `${errorText} text-xs` }, t("deleteIrrecoverable")) : null, (0, react.createElement)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+			}, armed === "delete" ? t("confirmDelete") : t("deleteBtn")), (0, react.createElement)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 				size: "sm",
 				variant: "ghost",
 				title: t("zipBtn"),
@@ -14695,7 +14699,7 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 					const kind = props.disabled ? "enable" : "disable";
 					armed === kind ? run(kind) : setArmed(kind);
 				}
-			}, props.disabled ? armed === "enable" ? t("confirmEnable") : t("enableBtn") : armed === "disable" ? props.consumers.length > 0 ? fill(t("confirmDisableBreaks"), { packs: props.consumers.join(", ") }) : t("confirmDisable") : t("disableBtn")), busy ? (0, react.createElement)("span", { className: muted }, t("saving")) : null, rendered !== void 0 ? (0, react.createElement)("span", { className: `${errorText} whitespace-pre-wrap` }, rendered.text, rendered.detail !== void 0 ? (0, react.createElement)("span", { className: `${muted} whitespace-pre-wrap` }, `\n${rendered.detail}`) : null) : null);
+			}, props.disabled ? armed === "enable" ? t("confirmEnable") : t("enableBtn") : armed === "disable" ? t("confirmDisable") : t("disableBtn")), busy ? (0, react.createElement)("span", { className: muted }, t("saving")) : null, rendered !== void 0 ? (0, react.createElement)("span", { className: `${errorText} whitespace-pre-wrap` }, rendered.text, rendered.detail !== void 0 ? (0, react.createElement)("span", { className: `${muted} whitespace-pre-wrap` }, `\n${rendered.detail}`) : null) : null), warnings.length > 0 ? (0, react.createElement)("div", { className: `${errorText} text-xs w-full whitespace-pre-wrap` }, warnings) : null);
 		}
 		/** renderError under its real name (a local alias keeps the call sites short). */
 		function rendered_error(error, lang) {

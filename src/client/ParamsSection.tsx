@@ -24,7 +24,7 @@
  * never from font size. Only identifiers and values (param names, enum
  * members, JSON) sit in the host code face (.dw-code).
  */
-import { createElement as h, useCallback, useEffect, useMemo, useState } from 'react'
+import { createElement as h, Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, Input, Pill, SegmentedTabs, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import { deleteManagedPack, deleteSuite, fetchPackUpdates, fetchParams, fetchSuiteStatus, saveConfigPatch, savePackParam, setPackDisabled, updateManagedPack, updateSuite } from './api.ts'
 import { DEPENDS_ICON_PATH, icon, SUITE_ICON_PATH } from './icons.ts'
@@ -599,38 +599,50 @@ function PackLaneActions(props: {
     : updateAvailable ? (armed === 'update' ? (compatBlocked ? t('confirmForceUpdate') : t('confirmUpdate')) : t('updateBtn'))
     : t('checkForUpdates')
   const rendered = rendered_error(error, props.lang)
-  return h('span', { className: 'inline-flex gap-2 items-center' },
-    standing !== null ? h('span', { className: smallMuted }, standing) : null,
-    h(Button, { size: 'sm', variant: 'ghost', disabled: busy || (props.checked && props.laneState === 'checking'),
-      onClick: () => (updateAvailable ? (armed === 'update' ? run('update', compatBlocked) : setArmed('update')) : props.check(props.pack.name)) },
-      checkLabel),
-    h(Button, { size: 'sm', variant: 'ghost', disabled: busy,
-      // Arming the delete also runs the market check when the card has none:
-      // the standing is what answers "recoverable?" — the warning below
-      // needs it, and a check is cheap next to an irreversible-feeling click.
-      onClick: () => {
-        if (armed !== 'delete' && !props.checked) props.check(props.pack.name)
-        armed === 'delete' ? run('delete') : setArmed('delete')
-      } },
-      armed === 'delete' ? (props.consumers.length > 0 ? fill(t('confirmDeleteBreaks'), { packs: props.consumers.join(', ') }) : t('confirmDelete')) : t('deleteBtn')),
-    // Guardrail for local-authored packs: when the check says the market has
-    // no such pack, deletion is unrecoverable — say so before the confirm.
-    armed === 'delete' && props.checked && props.status !== undefined && !props.status.onMarket
-      ? h('span', { className: `${errorText} text-xs` }, t('deleteIrrecoverable'))
-      : null,
-    h(Button, { size: 'sm', variant: 'ghost', title: t('zipBtn'), onClick: () => downloadZipFile(`/api/docwright/pack-zip?pack=${encodeURIComponent(props.pack.name)}`, `${props.pack.name}.zip`) }, t('zipBtn')),
-    h(Button, { size: 'sm', variant: 'ghost', disabled: busy,
-      onClick: () => {
-        const kind = props.disabled ? 'enable' : 'disable'
-        armed === kind ? run(kind) : setArmed(kind)
-      } },
-      props.disabled
-        ? (armed === 'enable' ? t('confirmEnable') : t('enableBtn'))
-        : (armed === 'disable' ? (props.consumers.length > 0 ? fill(t('confirmDisableBreaks'), { packs: props.consumers.join(', ') }) : t('confirmDisable')) : t('disableBtn'))),
-    busy ? h('span', { className: muted }, t('saving')) : null,
-    rendered !== undefined ? h('span', { className: `${errorText} whitespace-pre-wrap` },
-      rendered.text,
-      rendered.detail !== undefined ? h('span', { className: `${muted} whitespace-pre-wrap` }, `\n${rendered.detail}`) : null) : null)
+  // Long delete/disable warnings render BELOW the button row (w-full drops
+  // to its own wrapped line) — inline, they squeeze the buttons into
+  // vertically-stacked labels (real-page finding).
+  const warnings = []
+  if (armed === 'delete' && props.checked && props.status !== undefined && !props.status.onMarket) {
+    warnings.push(h('span', { key: 'irrecoverable' }, t('deleteIrrecoverable')))
+  }
+  if (armed === 'delete' && props.consumers.length > 0) {
+    warnings.push(h('span', { key: 'delete-breaks' }, fill(t('confirmDeleteBreaks'), { packs: props.consumers.join(', ') })))
+  }
+  if (armed === 'disable' && props.consumers.length > 0) {
+    warnings.push(h('span', { key: 'disable-breaks' }, fill(t('confirmDisableBreaks'), { packs: props.consumers.join(', ') })))
+  }
+  return h(Fragment, null,
+    h('span', { className: 'inline-flex gap-2 items-center flex-wrap' },
+      standing !== null ? h('span', { className: smallMuted }, standing) : null,
+      h(Button, { size: 'sm', variant: 'ghost', disabled: busy || (props.checked && props.laneState === 'checking'),
+        onClick: () => (updateAvailable ? (armed === 'update' ? run('update', compatBlocked) : setArmed('update')) : props.check(props.pack.name)) },
+        checkLabel),
+      h(Button, { size: 'sm', variant: 'ghost', disabled: busy,
+        // Arming the delete also runs the market check when the card has none:
+        // the standing is what answers "recoverable?" — the warning below
+        // needs it, and a check is cheap next to an irreversible-feeling click.
+        onClick: () => {
+          if (armed !== 'delete' && !props.checked) props.check(props.pack.name)
+          armed === 'delete' ? run('delete') : setArmed('delete')
+        } },
+        armed === 'delete' ? t('confirmDelete') : t('deleteBtn')),
+      h(Button, { size: 'sm', variant: 'ghost', title: t('zipBtn'), onClick: () => downloadZipFile(`/api/docwright/pack-zip?pack=${encodeURIComponent(props.pack.name)}`, `${props.pack.name}.zip`) }, t('zipBtn')),
+      h(Button, { size: 'sm', variant: 'ghost', disabled: busy,
+        onClick: () => {
+          const kind = props.disabled ? 'enable' : 'disable'
+          armed === kind ? run(kind) : setArmed(kind)
+        } },
+        props.disabled
+          ? (armed === 'enable' ? t('confirmEnable') : t('enableBtn'))
+          : (armed === 'disable' ? t('confirmDisable') : t('disableBtn'))),
+      busy ? h('span', { className: muted }, t('saving')) : null,
+      rendered !== undefined ? h('span', { className: `${errorText} whitespace-pre-wrap` },
+        rendered.text,
+        rendered.detail !== undefined ? h('span', { className: `${muted} whitespace-pre-wrap` }, `\n${rendered.detail}`) : null) : null),
+    warnings.length > 0
+      ? h('div', { className: `${errorText} text-xs w-full whitespace-pre-wrap` }, warnings)
+      : null)
 }
 
 /** renderError under its real name (a local alias keeps the call sites short). */
