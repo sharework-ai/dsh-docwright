@@ -641,9 +641,11 @@ name. Two consequences to design around:
   pack's materials root (references/ for a workspace pack, input/ for a
   topic stage) under a FIXED name, and passes that ref on every call —
   verbatim anchors then match, and re-runs skip like any other pack.
-  The engine's no-inputs protocol (omit materials → serve the current
-  green artifact or refuse) remains the fallback for calls that ignore
-  this convention.
+  When the USER has already dropped documents there, pass them as-is on
+  every call — never rewrite user materials to fit a profile: anchors
+  compare refs and content hashes, not shapes. The engine's no-inputs
+  protocol (omit materials → serve the current green artifact or refuse)
+  remains the fallback for calls that ignore this convention.
 - **The skip is an engine protocol, not pack prose.** For a workspace-scope
   reuse head, omitting materials means "the user specified no input": the engine serves the
   pack's current green artifact as-is (identity, version, ruleset snapshot,
