@@ -29,6 +29,10 @@ You are a senior software architecture analyst. From the materials below, produc
 5. Roles use exactly the three kinds (person/organization/system); third-party systems are listed separately, never mixed into roles.
 6. Budget parameters follow `<effective-params>` exactly.
 
+## Material boundary
+
+This pack's input should be a SYSTEM-LEVEL PROFILE: a system intro, the module breakdown (with level depth), roles, third-party systems, ID conventions, design principles. If the materials are a requirement description (what this iteration ships, how many function points, how it is accepted), extract only the system-level facts from it — requirement-specific content is NOT part of the project context; the downstream plan/req stages own it. System-level facts the materials do not cover are assumed by convention and registered in `assumptions`.
+
 ## Input materials
 
 {{materials}}
