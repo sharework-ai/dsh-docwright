@@ -92,6 +92,37 @@ and install, which hot-reloads the pack map by design; (c) host restart as
 the fallback. A pack whose files fail the load-time gate can take the plugin
 down on re-apply — never skip the `pack:check` step before reloading.
 
+### Modifying an existing pack: edit the copy that LOADS
+
+Tiers shadow by name (builtin → packsDir → extraPacksDir → workspace, later
+same-name wins), so the SAME pack can exist in several directories with
+different content. Before editing an existing pack, locate the copy that is
+actually live — `doc_packs` reports each pack's `origin` (tier) and `dir`
+(the directory the active copy loads from); edit THAT directory.
+
+- `origin: workspace` → `<workspaceRoot>/.docwright/packs/<name>/` — the
+  live-edit tier: the next generation call picks the change up, no reload.
+- `origin: packsDir` / `extraPacksDir` → the configured install directory —
+  deployment-side customization; edit in place, then re-apply.
+- `origin: builtin` → the plugin repository checkout's `packs/<name>/` —
+  that is the repository lane: feature branch, full test suite, version
+  bump, merge. Do NOT work around it by dropping a same-name copy into a
+  higher tier: the copy shadows the source going forward, and the moment it
+  lags the source (same version, older content) you have built the
+  stale-copy trap — a real session crashed on a rule that only existed in a
+  stale workspace copy shadowing the fixed install under the SAME version.
+
+Version discipline is what keeps multi-copy deployments debuggable: bump the
+version (third segment) on EVERY content change, in EVERY copy you touch.
+The staleness gates (`packVersionStale`, `rulesetStale`, `doc_packs`
+`contentMatchesActive`) compare versions and ruleset fingerprints — same
+version + different content is the one state they cannot explain, so make
+sure it never exists. If you temporarily shadow a live pack for local
+tuning, say so in the reply and remove the copy when done; `doc_packs`
+lists shadowed rows with `contentMatchesActive` so a lagging copy is always
+visible — treat a `false` there as "fix the copy" and never generate
+against it.
+
 ## Verify as you go
 
 Run the checker after every asset you complete — never batch to the end:

@@ -288,6 +288,7 @@ export function defineDocPacksTool(deps: ToolDeps) {
   return defineTool({
     name: 'doc_packs',
     description: 'List installed document packs: name, one-line description, supported languages, and consumed upstream types, plus the deployment\'s effective confirmation-gate policy (confirmPolicy — the boundary you must respect; interaction style beyond it is yours to read from the user\'s pace) and whether pack-market search is enabled (marketSearch). When any pack\'s consumes chain loops, the output carries `cycles` — never call doc_generate for a pack on a listed cycle; it refuses. '
+      + 'Each pack row carries `origin` (the load tier) and `dir` (the directory the ACTIVE copy loads from): when editing or tuning an existing pack, edit THAT copy — bump the version (third segment) on any content change so receipts and staleness gates can track it, and never place a same-name copy in a higher tier just to "customize" (a lagging copy silently shadows the live one). '
       + 'A shadowed row names a same-name copy another tier overrode; contentMatchesActive=false means the shadowed copy differs in CONTENT despite matching versions — a stale install shadowing (or shadowed by) the live copy; tell the user to remove or refresh the stale copy rather than generate against it. '
       + 'Call this before doc_generate to pick the right pack for the document the user wants. '
       + 'If no installed pack fits the document type the user needs — including requests phrased as "make/create a document-generation skill" — search the pack market with doc_market_search (when marketSearch is on; the result carries the install command) before falling back to loading the docwright-pack-authoring skill to author a new pack (the how-to guide ships with this plugin).',
@@ -325,6 +326,10 @@ export function defineDocPacksTool(deps: ToolDeps) {
         // builtin / packsDir / extraPacksDir / workspace — answers "which
         // copy is active" whenever several tiers carry the same name.
         origin: p.origin.kind,
+        // The directory the ACTIVE copy loads from: the model edits the live
+        // copy (authoring guidance), never a stale same-name copy in another
+        // tier — same-version content drift is the stale-copy trap.
+        dir: p.dir,
         ...(p.origin.kind === 'workspace' && p.origin.depth !== undefined && p.origin.depth > 0
           ? { workspaceDepth: p.origin.depth }
           : {}),
