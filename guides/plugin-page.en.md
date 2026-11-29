@@ -1,4 +1,4 @@
-# Docwright document generation
+# Docwright - structured document generation plugin
 
 A suite or a pack defines one document-generation scenario: JSON Schema, parameter definitions, validation rules, generation prompt and related assets. Multiple packs chain together and suit multi-stage generation scenarios. Parameters normally start being used only after the user confirms them, and every document ships with a replayable validation receipt. The full README lives on npm and [GitHub](https://github.com/sharework-ai/dsh-docwright).
 
