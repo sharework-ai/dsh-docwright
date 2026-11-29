@@ -163,6 +163,27 @@ describe('cosmic-context golden sample', () => {
       .rejects.toThrow(/materials must not be empty/)
   })
 
+  it('no-inputs protocol serves the NEWEST green artifact when several exist', async () => {
+    const { context } = await packs()
+    const ws = await mkdtemp(join(tmpdir(), 'docwright-ctx-multi-'))
+    const deps = {
+      packs: (await loadPacks(packsRoot, {})) as never,
+      config: { provider: 'p', model: 'm', workspaceRoot: ws, maxIterations: 3, promptTokenBudget: 60_000 } as never,
+      ctx: { llm: scriptedLlm([JSON.stringify(context.goldenSample), JSON.stringify(context.goldenSample)]) },
+    }
+    const tool = defineDocGenerateTool(deps as never)
+    const first = await tool.execute({ pack: 'cosmic-context', materials: ['#!inline\n素材一'], language: 'zh-CN', artifactName: 'ctx-a', confirm: true } as never, { signal } as never) as { artifactPath: string }
+    await new Promise(r => setTimeout(r, 60)) // separate mtimes and timestamp names
+    // Different wording + no addressed name: regenerates under a new name, so
+    // the workspace now holds TWO green artifacts of this pack.
+    const second = await tool.execute({ pack: 'cosmic-context', materials: ['#!inline\n措辞完全不同的素材二'], language: 'zh-CN', confirm: true } as never, { signal } as never) as { artifactPath: string }
+    expect(second.artifactPath).not.toBe(first.artifactPath)
+    const served = await tool.execute({ pack: 'cosmic-context', language: 'zh-CN' } as never, { signal } as never) as { reused: boolean; reusedWithoutMaterials: boolean; artifactPath: string }
+    expect(served.reused).toBe(true)
+    expect(served.reusedWithoutMaterials).toBe(true)
+    expect(served.artifactPath).toBe(second.artifactPath)
+  })
+
   it('no-inputs protocol: refuses with first-generation guidance when no green artifact exists', async () => {
     const { context } = await packs()
     const deps = {

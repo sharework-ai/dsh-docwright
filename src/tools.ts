@@ -784,9 +784,26 @@ async function findReusableArtifact(
     return undefined
   }
   const expectedFile = expectedName === undefined ? undefined : `${expectedName}.json`
-  for (const entry of [...entries].sort((a, b) => a.name.localeCompare(b.name))) {
+  // Newest-first scan: a reuse pack regenerates under a NEW timestamped name
+  // when its inputs change, so a workspace can hold several green artifacts
+  // of the same pack. Verbatim matching is order-insensitive (the manifest
+  // compare filters everything but the exact match), but the no-inputs
+  // protocol serves whatever the scan hits first — and "the current
+  // artifact" means the NEWEST one (real-session finding: first-by-name
+  // served the oldest context in a three-artifact workspace, silently
+  // rebuilding a downstream chain on a stale project view).
+  const candidates: { entry: Dirent; mtimeMs: number }[] = []
+  for (const entry of entries) {
     if (!entry.isFile() || !entry.name.endsWith('.json') || entry.name.endsWith('.receipt.json')) continue
     if (expectedFile !== undefined && entry.name !== expectedFile) continue
+    try {
+      candidates.push({ entry, mtimeMs: (await stat(join(outputRoot, entry.name))).mtimeMs })
+    } catch {
+      continue
+    }
+  }
+  candidates.sort((a, b) => b.mtimeMs - a.mtimeMs)
+  for (const { entry } of candidates) {
     const base = entry.name.slice(0, -'.json'.length)
     try {
       const receipt = JSON.parse(await readFile(join(outputRoot, `${base}.receipt.json`), 'utf8')) as Partial<Receipt>
