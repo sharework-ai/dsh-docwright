@@ -912,7 +912,7 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       + 'The result carries `materials` — the resolved absolute paths the engine anchored: treat it as the authoritative input set and verify content against THOSE files, never against your own pre-reads (under dual materials roots a session-cwd read of the same ref hits the shared dir, not the topic one that won). '
       + 'Artifacts land under the output root — <topic>/output/ when topic is given (topic-scoped packs REQUIRE topic: one work item, one topic directory — e.g. a requirement analysis, a functional design, and a technical design for the same work item share one topic), <workspace>/output/ otherwise; '
       + 'reuse: a green, unchanged artifact of a reuse pack that was generated from exactly this call\'s inputs (same materials manifest — refs and content hashes — the same ruleset content and language as the installed pack, and, for chained packs, hash-matching upstream anchors and the same addressed artifact name) is returned as-is (reused: true, zero LLM); a changed or added/dropped material, a regenerated upstream, an edited artifact, an explicit non-addressing param, or force: true rebuilds it. '
-      + 'NO-INPUTS PROTOCOL for reuse packs: omitting materials is the explicit "the user specified no input" signal — the engine then serves the pack\'s current green artifact as-is (reused: true + reusedWithoutMaterials: true, zero LLM; a new requirement in the same workspace is exactly this case) or refuses with guidance to compose the first-generation materials. Pass materials when the user DID provide them or says the project facts changed — verbatim content addressing then decides reuse vs regenerate.'
+      + 'NO-INPUTS PROTOCOL for a workspace-scope reuse pack: omitting materials is the explicit "the user specified no input" signal — the engine then serves the pack\'s current green artifact as-is (reused: true + reusedWithoutMaterials: true, zero LLM; a new requirement in the same workspace is exactly this case) or refuses with guidance to compose the first-generation materials. Pass materials when the user DID provide them or says the project facts changed — verbatim content addressing then decides reuse vs regenerate.'
       + 'Pack-declared tunables can be overridden via params; required params (no default) must be provided. '
       + 'Packs marking params extractable (see doc_packs): run doc_extract_params on the materials FIRST — extracted values carry a verbatim material quote as provenance (confirmation-table source "extracted"); a required param the materials do not state must be asked from the user, never assumed. '
       + 'Passing params that change the upstream-recorded values — or generating a pack with confirm-flagged params whose values are not yet confirmed upstream — returns a pendingConfirmation param table first: present it to the user for approval, then re-call with confirm: true (do not self-confirm a gate the user has not seen; re-passing values identical to the upstream receipt counts as inheritance and does not gate). '
@@ -1116,7 +1116,11 @@ export function defineDocGenerateTool(deps: ToolDeps) {
         // only: a chained reuse pack's input IS its upstream (verified
         // above), so omitting materials there stays the normal upstream-only
         // path with verbatim addressing untouched.
-        if (pack.manifest.consumes.length === 0 && !materialsSpecified) {
+        // Scope guard: "one current artifact per workspace" is the
+        // workspace-scope contract — a topic-scope pack with reuse has no
+        // such singleton, so omitting materials there keeps the plain
+        // missing-materials refusal.
+        if (pack.manifest.scope === 'workspace' && pack.manifest.consumes.length === 0 && !materialsSpecified) {
           const current = await findReusableArtifact(outputRoot, pack, language, [], deterministicName, upstreamAnchors, extracted, { ignoreMaterials: true })
           if (current !== undefined) {
             return {

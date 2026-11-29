@@ -632,8 +632,8 @@ name. Two consequences to design around:
   pack's materials from each new requirement's wording, the verbatim hash
   never matches and the pack degenerates into regenerate-every-time — the
   mechanism works, the inputs defeat it.
-- **The skip is an engine protocol, not pack prose.** Omitting materials on
-  a reuse pack means "the user specified no input": the engine serves the
+- **The skip is an engine protocol, not pack prose.** For a workspace-scope
+  reuse head, omitting materials means "the user specified no input": the engine serves the
   pack's current green artifact as-is (identity, version, ruleset snapshot,
   upstream anchors, extraction, and content hash all still verify) or
   refuses — a no-green miss is the first generation, and the refusal

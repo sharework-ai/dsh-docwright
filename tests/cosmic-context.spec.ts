@@ -140,6 +140,29 @@ describe('cosmic-context golden sample', () => {
     expect(out.artifactPath).toContain(`${ws}/context/`)
   })
 
+  it('the protocol is workspace-scope only: a topic-scope reuse pack without materials still refuses as plain missing-materials', async () => {
+    const { writeFile, mkdir } = await import('node:fs/promises')
+    const ws = await mkdtemp(join(tmpdir(), 'docwright-ctx-topic-'))
+    // A topic-scope pack with reuse has no per-workspace singleton semantics,
+    // so omitting materials keeps the plain missing-materials refusal.
+    const dir = join(ws, '.docwright', 'packs', 'topic-reuse-head')
+    for (const sub of ['rules', 'prompts', 'templates', 'samples']) await mkdir(join(dir, sub), { recursive: true })
+    await writeFile(join(dir, 'manifest.json'), JSON.stringify({ name: 'topic-reuse-head', version: '1', description: 'd', scope: 'topic', reuse: true, languages: ['zh-CN'] }), 'utf8')
+    await writeFile(join(dir, 'schema.json'), '{"type":"object"}', 'utf8')
+    await writeFile(join(dir, 'rules', 'zh-CN.json'), '[]', 'utf8')
+    await writeFile(join(dir, 'prompts', 'zh-CN.md'), 'C {{materials}}', 'utf8')
+    await writeFile(join(dir, 'templates', 'zh-CN.hbs'), 't', 'utf8')
+    await writeFile(join(dir, 'samples', 'golden.json'), '{}', 'utf8')
+    const deps = {
+      packs: (await loadPacks(packsRoot, {})) as never,
+      config: { provider: 'p', model: 'm', workspaceRoot: ws, maxIterations: 3, promptTokenBudget: 60_000 } as never,
+      ctx: { llm: scriptedLlm([]) },
+    }
+    const tool = defineDocGenerateTool(deps as never)
+    await expect(tool.execute({ pack: 'topic-reuse-head', language: 'zh-CN' } as never, { signal } as never))
+      .rejects.toThrow(/materials must not be empty/)
+  })
+
   it('no-inputs protocol: refuses with first-generation guidance when no green artifact exists', async () => {
     const { context } = await packs()
     const deps = {
