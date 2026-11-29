@@ -45,13 +45,19 @@ async function listFiles(dir: string): Promise<string> {
   }
 }
 
-/** Loud failure with recovery hints: what exists where, and the no-prefix rule. */
+/** Loud failure with recovery hints: what exists where, the no-prefix rule,
+ * and the workspace boundary (real-session finding: the model tried to read a
+ * requirement doc that lived in a DIFFERENT workspace and fell into
+ * mirror-directory + copy-back contortions — naming the workspace root and
+ * the copy-in path surfaces the boundary before the contortions start). */
 async function notReadable(ref: string, bases: readonly string[], root: string, cause: unknown): Promise<Error> {
   const parts = [`material not readable: ${ref}`]
   for (const materialBase of bases) {
     parts.push(`${relative(root, materialBase) || '.'}/ has: ${await listFiles(materialBase)}`)
   }
-  parts.push(`hint: refs are relative to the materials root — do not repeat the root directory name inside the ref; cause: ${(cause as Error).message}`)
+  parts.push(`hint: refs are relative to the materials root — do not repeat the root directory name inside the ref`)
+  parts.push(`hint: refs resolve inside the session workspace only (${root}) — if the file lives in another workspace or directory, either open the session in that workspace or copy it under one of the materials dirs listed above, then pass the relative ref`)
+  parts.push(`cause: ${(cause as Error).message}`)
   return new Error(parts.join('; '))
 }
 
