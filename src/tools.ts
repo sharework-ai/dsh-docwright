@@ -902,6 +902,27 @@ function resolveConfirmPolicy(override: unknown, configValue: ConfirmPolicy | un
   return value
 }
 
+/** How much user sign-off a policy demands; used to keep per-call overrides
+ * on the deployment's stricter side. */
+const CONFIRM_POLICY_RANK: Record<ConfirmPolicy, number> = { none: 0, standard: 1, strict: 2 }
+
+/** Per-call confirmPolicy may only STRENGTHEN the deployment policy — the
+ * gate is a deployment boundary (headless/CI pins none; a strict org pins
+ * strict) the model must not lower call-by-call. Real-session finding
+ * (reuse-test browser run): a model passed confirmPolicy:'none' on a
+ * standard deployment and silently decided the chain's topic and budget
+ * without the user. A user who wants fewer prompts changes the DEPLOYMENT
+ * config (Docwright settings panel / cordis.yml), once, explicitly. */
+function resolveConfirmPolicyChecked(override: unknown, configValue: ConfirmPolicy | undefined): ConfirmPolicy {
+  const deployment = resolveConfirmPolicy(undefined, configValue)
+  if (override === undefined || override === null) return deployment
+  const value = resolveConfirmPolicy(override, configValue)
+  if (CONFIRM_POLICY_RANK[value] < CONFIRM_POLICY_RANK[deployment]) {
+    throw new Error(`per-call confirmPolicy "${value}" weakens the deployment policy "${deployment}" and is refused: the confirmation gate is a deployment boundary the model cannot lower (a user who wants fewer prompts changes it in the Docwright settings panel or cordis.yml, once, explicitly). Fix: omit confirmPolicy and follow the deployment, or pass a stronger value ("strict")`)
+  }
+  return value
+}
+
 export function defineDocGenerateTool(deps: ToolDeps) {
   return defineTool({
     name: 'doc_generate',
@@ -928,8 +949,7 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       force: { type: 'boolean', description: 'Rebuild even when a reusable green artifact of this pack already exists (bypasses the reuse pre-check)' },
       params: { type: 'object', additionalProperties: true, description: 'Overrides for pack-declared tunables (discovered via doc_packs). Shape follows the param type: OBJECT params carry the {name: {"value": ..., ...}} wrapper, e.g. {"cfpTotal": {"value": 100, "downFactor": 0.9, "upFactor": 1.2}}; SCALAR params (number/string/boolean) take the BARE value, e.g. {"targetIndex": 2} — wrapping a scalar in {"value": ...} is rejected. Unknown names, out-of-range values, and missing required params fail loud; explicit params always trigger the confirmation gate; NEVER pass "topicNoPattern" (pack-declared naming convention — refused)' },
       confirm: { type: 'boolean', description: 'Execute after the pendingConfirmation param table was presented to and approved by the user' },
-      confirmPolicy: { type: 'string', description: 'Per-call confirmation-gate policy overriding config confirmPolicy: "none" never gates (headless/CI; required params still fail loud), "standard" gates on param changes or unconfirmed confirm-params (default), "strict" gates every call that has a param table to show. '
-        + 'Read the user\'s pace per request instead of fixing a style: "just generate it / don\'t ask" → pass "none" for that call (or under "standard" state inferred topic rows inline and confirm); "step by step / let me check each one" → "strict"; no stated pace → omit this arg and follow the deployment default (doc_packs reports it). The config value is a deployment boundary (CI/headless sets "none"; a strict org pins "strict") — never override it upward without the user asking for more interaction' },
+      confirmPolicy: { type: 'string', description: 'Gate policy for this call: "none" never gates (headless/CI; required params still fail loud), "standard" gates on param changes or unconfirmed confirm-params (default), "strict" gates every call that has a param table to show. The DEPLOYMENT policy (doc_packs reports it) is a boundary: a per-call value may only STRENGTHEN it — weakening (for example "none" on a standard deployment) is refused by the engine. If the user says "don\'t ask me again", that is a deployment-config conversation (Docwright settings panel / cordis.yml), not a per-call flag; a user pace of "step by step / let me check each one" may still strengthen to "strict" for this call.' },
     },
     output: {
       schema: { type: 'json' },
@@ -943,6 +963,11 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       // (src/route.ts), so the model settles the route with doc_set_route
       // and re-runs this call.
       const route = requireRoute(deps)
+      // Same infra-boundary-first rule: a per-call confirmPolicy that would
+      // weaken the deployment gate fails before any pack/gate work, so the
+      // model learns the boundary on its first call instead of after the user
+      // approved a param table (resolveConfirmPolicyChecked, src/tools.ts).
+      const policy = resolveConfirmPolicyChecked(args.confirmPolicy, deps.config.confirmPolicy)
       const sessionPacks = await packsForSession(deps, exec as SessionWorkspaceCarrier | undefined)
       const pack = resolvePack(deps, args.pack, sessionPacks.packs)
       // Cycle refusal before any gate work (docs/designs/pack-graph.md): a
@@ -1152,7 +1177,6 @@ export function defineDocGenerateTool(deps: ToolDeps) {
       // BELOW the receipt base in the resolution order, so they never
       // override an inherited param — their change surface is the reuse
       // pre-check (receipt.params vs extraction) plus the chain-head gate.
-      const policy = resolveConfirmPolicy(args.confirmPolicy, deps.config.confirmPolicy)
       const changedOverrides = paramsProvided && (paramsBase === undefined
         || Object.entries(overrides!).some(([name, value]) => !addressingParams.has(name) && stableStringify(paramsBase[name]) !== stableStringify(value)))
       // Topic confirmation: a topic entering the chain for the first time
