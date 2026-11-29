@@ -40,7 +40,7 @@ This pack's input should be a SYSTEM-LEVEL PROFILE whose contents mirror the out
 - the **per-level module ID conventions** (numeric ordinals or abbreviation codes);
 - **design principles**.
 
-If the materials are a requirement description (what this iteration ships, how many function points, how it is accepted), extract only the system-level facts from it — requirement-specific content is NOT part of the project context; the downstream plan/req stages own it. System-level facts the materials do not cover are assumed by convention and registered in `assumptions`.
+If the materials are a requirement description (what this iteration ships, how many function points, how it is accepted), extract only the system-level facts from it — requirement-specific content is NOT part of the project context; the downstream plan/req stages own it. System-level facts the materials do not cover are assumed by convention and registered in `assumptions`. This section is a GENERATION-TIME interpretation rule — read the materials as system-level facts; the material files themselves stay untouched.
 
 ## Input materials
 
