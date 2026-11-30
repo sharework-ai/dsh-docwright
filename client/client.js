@@ -15049,7 +15049,6 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 				const onMessage = (event) => {
 					if (!isMarketMessage(event, marketOrigin, frameRef.current)) return;
 					const { type, id, kind, name } = event.data;
-					if (type !== "install-request") return;
 					const reply = (message) => {
 						event.source?.postMessage({
 							source: "docwright-market",
@@ -15057,7 +15056,34 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 							...message
 						}, { targetOrigin: event.origin });
 					};
-					if (typeof id !== "string" || id.length === 0 || kind !== "pack" && kind !== "suite" || typeof name !== "string" || name.length === 0) {
+					if (typeof id !== "string" || id.length === 0) return;
+					if (type === "installed-request") {
+						Promise.all([fetchPackUpdates().then((updates) => updates.map((u) => ({
+							name: u.name,
+							version: u.localVersion,
+							updateAvailable: u.updateAvailable
+						})), () => null), fetchSuiteStatus().then((suites) => suites.map((s) => ({
+							name: s.name,
+							version: s.version,
+							incomplete: s.incomplete,
+							updateAvailable: s.updateAvailable,
+							members: s.members.map((m) => ({
+								name: m.name,
+								...m.localVersion !== void 0 ? { localVersion: m.localVersion } : {},
+								missing: m.missing
+							}))
+						})), () => null)]).then(([packs, suites]) => {
+							reply({
+								type: "installed-state",
+								ok: packs !== null && suites !== null,
+								packs,
+								suites
+							});
+						});
+						return;
+					}
+					if (type !== "install-request") return;
+					if (kind !== "pack" && kind !== "suite" || typeof name !== "string" || name.length === 0) {
 						reply({
 							type: "install-result",
 							ok: false,

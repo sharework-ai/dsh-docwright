@@ -15,7 +15,7 @@
  */
 import { createElement as h, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { fetchParams, installMarketPack, installMarketSuite, ApiError } from './api.ts'
+import { fetchParams, fetchPackUpdates, fetchSuiteStatus, installMarketPack, installMarketSuite, ApiError } from './api.ts'
 import type { UiInstallOutcome } from './api.ts'
 import { translate, zh, en } from './locales.ts'
 
@@ -31,13 +31,25 @@ export const MARKET_URL = 'https://dm.shrwk.com/'
  * - tab → site:   `{ source: 'docwright-market', type: 'install-accepted', id }` (spinner face)
  *                 `{ source: 'docwright-market', type: 'install-result', id, ok, installed?, message? }`
  *
+ * Installed-state bridge: the site cannot see the local packsDir, so each
+ * page load asks the tab for what this machine already has — the same data
+ * the settings page's packs/suites views render from:
+ * - site → tab:   `{ source: 'docwright-market', type: 'installed-request', id }`
+ * - tab → site:   `{ source: 'docwright-market', type: 'installed-state', id, ok,
+ *                   packs: [{ name, version, updateAvailable }],
+ *                   suites: [{ name, version, incomplete, updateAvailable, members: [{ name, localVersion?, missing }] }] }`
+ *   `ok: false` (a status lane failed, e.g. an unreachable market) or an
+ *   OLD tab that never answers — the site falls back to today's behavior:
+ *   every card renders its plain install button.
+ *
  * Trust model: a request is honored only when `event.origin` equals the
  * configured market origin AND `event.source` is the frame we embedded;
  * replies go back with the market origin as `targetOrigin`, so no other
  * window can read them. The market page is anonymous-readable, so a forged
  * request can at worst install a public pack into the local packsDir behind
  * the host's login + same-origin fence — the same power the params page's
- * own update buttons already have.
+ * own update buttons already have. The installed-state reply carries local
+ * names and versions only — nothing secret leaves the plugin routes.
  */
 interface InstallRequest {
   id?: unknown
@@ -72,11 +84,40 @@ export function MarketTab(props: { lang: 'zh' | 'en' }): ReactNode {
     const onMessage = (event: MessageEvent): void => {
       if (!isMarketMessage(event, marketOrigin, frameRef.current)) return
       const { type, id, kind, name } = event.data
-      if (type !== 'install-request') return
       const reply = (message: Record<string, unknown>): void => {
         event.source?.postMessage({ source: 'docwright-market', id, ...message }, { targetOrigin: event.origin })
       }
-      if (typeof id !== 'string' || id.length === 0 || (kind !== 'pack' && kind !== 'suite') || typeof name !== 'string' || name.length === 0) {
+      if (typeof id !== 'string' || id.length === 0) return
+      if (type === 'installed-request') {
+        // Both lanes answer like the settings page reads them: a failed lane
+        // degrades the WHOLE reply to ok:false (the site falls back to plain
+        // install buttons) rather than a half-truth installed list.
+        void Promise.all([
+          fetchPackUpdates().then(
+            updates => updates.map(u => ({ name: u.name, version: u.localVersion, updateAvailable: u.updateAvailable })),
+            () => null,
+          ),
+          fetchSuiteStatus().then(
+            suites => suites.map(s => ({
+              name: s.name,
+              version: s.version,
+              incomplete: s.incomplete,
+              updateAvailable: s.updateAvailable,
+              members: s.members.map(m => ({
+                name: m.name,
+                ...(m.localVersion !== undefined ? { localVersion: m.localVersion } : {}),
+                missing: m.missing,
+              })),
+            })),
+            () => null,
+          ),
+        ]).then(([packs, suites]) => {
+          reply({ type: 'installed-state', ok: packs !== null && suites !== null, packs, suites })
+        })
+        return
+      }
+      if (type !== 'install-request') return
+      if ((kind !== 'pack' && kind !== 'suite') || typeof name !== 'string' || name.length === 0) {
         reply({ type: 'install-result', ok: false, message: 'malformed install request (need string id, kind "pack"|"suite", non-empty name)' })
         return
       }
