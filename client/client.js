@@ -15058,26 +15058,37 @@ window.__ModuleLoader__.load({ id: "@sharework-ai/dsh-docwright", factory: (requ
 					};
 					if (typeof id !== "string" || id.length === 0) return;
 					if (type === "installed-request") {
-						Promise.all([fetchPackUpdates().then((updates) => updates.map((u) => ({
-							name: u.name,
-							version: u.localVersion,
-							updateAvailable: u.updateAvailable
-						})), () => null), fetchSuiteStatus().then((suites) => suites.map((s) => ({
-							name: s.name,
-							version: s.version,
-							incomplete: s.incomplete,
-							updateAvailable: s.updateAvailable,
-							members: s.members.map((m) => ({
-								name: m.name,
-								...m.localVersion !== void 0 ? { localVersion: m.localVersion } : {},
-								missing: m.missing
-							}))
-						})), () => null)]).then(([packs, suites]) => {
+						Promise.all([fetchParams(), fetchSuiteStatus().catch(() => null)]).then(([params, suites]) => {
+							if (suites === null) {
+								reply({
+									type: "installed-state",
+									ok: false,
+									packs: [],
+									suites: []
+								});
+								return;
+							}
+							const localByName = new Map(params.packs.map((p) => [p.name, p.version]));
 							reply({
 								type: "installed-state",
-								ok: packs !== null && suites !== null,
-								packs,
-								suites
+								ok: true,
+								packs: params.packs.map((p) => ({
+									name: p.name,
+									version: p.version
+								})),
+								suites: suites.map((s) => ({
+									name: s.name,
+									version: s.version,
+									members: s.members.map((m) => {
+										const localVersion = m.localVersion ?? localByName.get(m.name);
+										return {
+											name: m.name,
+											...localVersion !== void 0 ? { localVersion } : {},
+											...m.marketVersion !== void 0 ? { marketVersion: m.marketVersion } : {},
+											missing: m.missing
+										};
+									})
+								}))
 							});
 						});
 						return;

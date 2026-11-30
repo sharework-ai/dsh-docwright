@@ -15,7 +15,7 @@
  */
 import { createElement as h, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { fetchParams, fetchPackUpdates, fetchSuiteStatus, installMarketPack, installMarketSuite, ApiError } from './api.ts'
+import { fetchParams, fetchSuiteStatus, installMarketPack, installMarketSuite, ApiError } from './api.ts'
 import type { UiInstallOutcome } from './api.ts'
 import { translate, zh, en } from './locales.ts'
 
@@ -31,14 +31,15 @@ export const MARKET_URL = 'https://dm.shrwk.com/'
  * - tab → site:   `{ source: 'docwright-market', type: 'install-accepted', id }` (spinner face)
  *                 `{ source: 'docwright-market', type: 'install-result', id, ok, installed?, message? }`
  *
- * Installed-state bridge: the site cannot see the local packsDir, so each
- * page load asks the tab for what this machine already has — the same data
- * the settings page's packs/suites views render from:
+ * Installed-state bridge: the site cannot see the local packs, so each
+ * page load asks the tab for what this machine already has — the doc_packs
+ * view (every loaded pack, any origin) plus the market suite rows with each
+ * member's local (all-origins) and market version:
  * - site → tab:   `{ source: 'docwright-market', type: 'installed-request', id }`
  * - tab → site:   `{ source: 'docwright-market', type: 'installed-state', id, ok,
- *                   packs: [{ name, version, updateAvailable }],
- *                   suites: [{ name, version, incomplete, updateAvailable, members: [{ name, localVersion?, missing }] }] }`
- *   `ok: false` (a status lane failed, e.g. an unreachable market) or an
+ *                   packs: [{ name, version }],
+ *                   suites: [{ name, version, members: [{ name, localVersion?, marketVersion?, missing }] }] }`
+ *   `ok: false` (the suites lane failed, e.g. an unreachable market) or an
  *   OLD tab that never answers — the site falls back to today's behavior:
  *   every card renders its plain install button.
  *
@@ -89,31 +90,43 @@ export function MarketTab(props: { lang: 'zh' | 'en' }): ReactNode {
       }
       if (typeof id !== 'string' || id.length === 0) return
       if (type === 'installed-request') {
-        // Both lanes answer like the settings page reads them: a failed lane
-        // degrades the WHOLE reply to ok:false (the site falls back to plain
-        // install buttons) rather than a half-truth installed list.
-        void Promise.all([
-          fetchPackUpdates().then(
-            updates => updates.map(u => ({ name: u.name, version: u.localVersion, updateAvailable: u.updateAvailable })),
-            () => null,
-          ),
-          fetchSuiteStatus().then(
-            suites => suites.map(s => ({
-              name: s.name,
-              version: s.version,
-              incomplete: s.incomplete,
-              updateAvailable: s.updateAvailable,
-              members: s.members.map(m => ({
-                name: m.name,
-                ...(m.localVersion !== undefined ? { localVersion: m.localVersion } : {}),
-                missing: m.missing,
+        // The installed view is the doc_packs view: EVERY loaded pack counts
+        // (builtin, packsDir, extraPacksDir, workspace) — a pack the session
+        // renders with must not read as "not installed" on the market. Suite
+        // rows merge that same all-origins version map into each member
+        // (checkSuiteStatus only scans packsDir/workspace), so a builtin-only
+        // suite still reads as installed. Version comparison happens
+        // site-side; the tab only reports what is where. fetchParams is a
+        // local read; a failed suites lane (an unreachable market) degrades
+        // the whole reply to ok:false so the site falls back to its plain
+        // install buttons rather than a half-truth installed list.
+        void Promise.all([fetchParams(), fetchSuiteStatus().catch(() => null)]).then(
+          ([params, suites]) => {
+            if (suites === null) {
+              reply({ type: 'installed-state', ok: false, packs: [], suites: [] })
+              return
+            }
+            const localByName = new Map(params.packs.map(p => [p.name, p.version]))
+            reply({
+              type: 'installed-state',
+              ok: true,
+              packs: params.packs.map(p => ({ name: p.name, version: p.version })),
+              suites: suites.map(s => ({
+                name: s.name,
+                version: s.version,
+                members: s.members.map(m => {
+                  const localVersion = m.localVersion ?? localByName.get(m.name)
+                  return {
+                    name: m.name,
+                    ...(localVersion !== undefined ? { localVersion } : {}),
+                    ...(m.marketVersion !== undefined ? { marketVersion: m.marketVersion } : {}),
+                    missing: m.missing,
+                  }
+                }),
               })),
-            })),
-            () => null,
-          ),
-        ]).then(([packs, suites]) => {
-          reply({ type: 'installed-state', ok: packs !== null && suites !== null, packs, suites })
-        })
+            })
+          },
+        )
         return
       }
       if (type !== 'install-request') return
