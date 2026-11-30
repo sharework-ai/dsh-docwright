@@ -1,5 +1,3 @@
-# Docwright - 结构化文档生成插件
-
 套件或包定义一种文档生成场景，它包括了 JSON Schema、参数定义、校验规则、生成提示等信息，多个包可串接使用，适用于多阶段生成场景。生成过程中的参数通常经用户确认后才开始使用，每份文档附带可复验的校验回执。完整说明见 npm 或 GitHub 上的 [README 文档](https://github.com/sharework-ai/dsh-docwright)。
 
 - **安装套件或包**：您可以通过插件页的"Docwright 市场"标签页，或者直接[点击此处](https://dm.shrwk.com)访问。
