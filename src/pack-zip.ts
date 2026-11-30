@@ -16,8 +16,8 @@
  * compression buys nothing here.
  */
 import { gunzipSync } from 'node:zlib'
-import { readFile, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, join, relative } from 'node:path'
 
 export interface ZipEntry {
   readonly path: string
@@ -101,9 +101,12 @@ export function makeZipSync(entries: readonly ZipEntry[]): Uint8Array {
   return out
 }
 
-/** Minimal ustar walk over an UNCOMPRESSED tar buffer. */
-function tarEntries(tar: Buffer): { path: string; bytes: Buffer }[] {
-  const entries: { path: string; bytes: Buffer }[] = []
+/** Minimal ustar walk over an UNCOMPRESSED tar buffer. File and directory
+ * entries are returned separately flagged — the zip lane wants files only,
+ * while disk extraction must also create directories to keep `tar -x`
+ * parity (archive-shape checks readdir the extraction root). */
+function tarEntries(tar: Buffer): { path: string; bytes: Buffer; dir: boolean }[] {
+  const entries: { path: string; bytes: Buffer; dir: boolean }[] = []
   for (let pos = 0; pos + 512 <= tar.length;) {
     const header = tar.subarray(pos, pos + 512)
     if (header.every(b => b === 0)) break
@@ -116,8 +119,9 @@ function tarEntries(tar: Buffer): { path: string; bytes: Buffer }[] {
     const typeFlag = String.fromCharCode(header[156]! || 48)
     const dataStart = pos + 512
     const clean = (prefix ? `${prefix}/` : '') + name.replace(/^\.\//, '')
-    if ((typeFlag === '0' || typeFlag === '\0') && clean && !clean.endsWith('/')) {
-      entries.push({ path: clean, bytes: tar.subarray(dataStart, dataStart + size) })
+    const isDir = clean.endsWith('/') || typeFlag === '5'
+    if ((typeFlag === '0' || typeFlag === '\0' || isDir) && clean) {
+      entries.push({ path: isDir ? clean.replace(/\/$/, '') : clean, bytes: tar.subarray(dataStart, dataStart + size), dir: isDir })
     }
     pos = dataStart + Math.ceil(size / 512) * 512
   }
@@ -129,7 +133,31 @@ export async function packEntriesFromMarket(tarballUrl: string, fetchImpl: typeo
   const response = await fetchImpl(tarballUrl, { signal: AbortSignal.timeout(30_000) })
   if (!response.ok) throw new Error(`tarball ${tarballUrl}: HTTP ${response.status}`)
   const tar = gunzipSync(Buffer.from(await response.arrayBuffer()))
-  return tarEntries(tar).map(e => ({ path: e.path, bytes: new Uint8Array(e.bytes) }))
+  return tarEntries(tar).filter(e => !e.dir).map(e => ({ path: e.path, bytes: new Uint8Array(e.bytes) }))
+}
+
+/** Extract a gzipped tarball's FILE entries under `dir`, creating parent
+ * directories (pure Node — node:zlib + the ustar walk above; no tar/mkdir
+ * subprocesses, which plain Windows lacks: no mkdir.exe exists and tar is
+ * not guaranteed on PATH). Entry names that escape `dir` are refused — the
+ * system tar this replaces carried its own traversal guard, so the property
+ * moves here with it. */
+export async function writeTarballEntries(tgz: Buffer, dir: string): Promise<void> {
+  await mkdir(dir, { recursive: true })
+  const tar = gunzipSync(tgz)
+  for (const e of tarEntries(tar)) {
+    const target = join(dir, e.path)
+    const rel = relative(dir, target)
+    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+      throw new Error(`tarball entry escapes the extraction directory: ${e.path}`)
+    }
+    if (e.dir) {
+      await mkdir(target, { recursive: true })
+      continue
+    }
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, e.bytes)
+  }
 }
 
 /** Walk a local pack directory into zip entries (relative paths). */

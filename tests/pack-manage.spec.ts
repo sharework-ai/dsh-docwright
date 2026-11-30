@@ -551,6 +551,23 @@ describe('updatePack failure branches (integrity ladder coverage)', () => {
     })
     await withIndex([{ ...baseEntry, tarballSha256: shaOf(bytes), contentHash: 'sha256:x' }], bytes)
     await expect(updatePack(fx.deps, 'ext')).rejects.toThrow(/manifest declares "other"/)
+    // 5. entry name escaping the extraction directory (no system tar can be
+    // talked into BUILDING such an archive, so this one is hand-rolled like
+    // the pack-zip fixtures): the extraction guard refuses before anything
+    // is written
+    const { gzipSync } = await import('node:zlib')
+    const enc = new TextEncoder()
+    const evil = enc.encode('x')
+    const evilHeader = new Uint8Array(512)
+    evilHeader.set(enc.encode('../escaped.txt'), 0)
+    evilHeader.set(enc.encode(evil.length.toString(8).padStart(11, '0') + ' '), 124)
+    evilHeader[156] = 48
+    const evilPad = (512 - evil.length % 512) % 512
+    const evilBody = new Uint8Array(evil.length + evilPad)
+    evilBody.set(evil)
+    bytes = Buffer.from(gzipSync(Buffer.concat([Buffer.from(evilHeader), Buffer.from(evilBody), Buffer.alloc(1024)])))
+    await withIndex([{ ...baseEntry, tarballSha256: shaOf(bytes), contentHash: 'sha256:x' }], bytes)
+    await expect(updatePack(fx.deps, 'ext')).rejects.toThrow(/escapes the extraction directory/)
   })
 
   it('distinguishes the tarball-stage failures: network refusal vs HTTP error', async () => {

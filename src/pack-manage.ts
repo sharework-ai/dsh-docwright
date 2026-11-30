@@ -18,18 +18,15 @@
  * unreachable host) fails the check/update without touching disk.
  */
 import { createHash } from 'node:crypto'
-import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import type { Dirent } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import { promisify } from 'node:util'
 import { CodedError } from './coded-error.ts'
 import { detectConsumesCycles, formatConsumesCycle } from './pack-graph.ts'
+import { writeTarballEntries } from './pack-zip.ts'
 import { scanManifestVersions, workspacePackRoots } from './pack-sources.ts'
 import type { Pack } from './pack.ts'
-
-const execFileAsync = promisify(execFile)
 
 /** The market this plugin's pack lane is published to (config.marketUrl default). */
 export const DEFAULT_MARKET_URL = 'https://dm.shrwk.com'
@@ -435,12 +432,17 @@ async function fetchTarball(marketUrl: string, entry: MarketIndexEntry, fetchImp
   return bytes
 }
 
-/** Extract the tgz and return the pack directory inside (root, or the single top-level dir). */
-async function extractPackDir(tgzPath: string, extractDir: string, name: string): Promise<string> {
+/** Extract the tarball bytes under `extractDir` and return the pack directory
+ * inside (root, or the single top-level dir). Pure Node extraction (see
+ * writeTarballEntries): the previous tar/mkdir subprocess lane broke on
+ * plain Windows with `spawn mkdir ENOENT`, since Windows ships neither a
+ * mkdir.exe (mkdir is a cmd builtin) nor a PATH-visible tar for every host
+ * process. */
+async function extractPackDir(tgzBytes: Buffer, extractDir: string, name: string): Promise<string> {
   try {
-    await execFileAsync('tar', ['-xzf', tgzPath, '-C', extractDir])
+    await writeTarballEntries(tgzBytes, extractDir)
   } catch (error) {
-    throw new CodedError('updateFailed', `pack "${name}" tarball extraction failed (is tar on PATH?): ${(error as Error).message}; nothing was written`, { params: { pack: name }, detail: (error as Error).message })
+    throw new CodedError('updateFailed', `pack "${name}" tarball extraction failed (${(error as Error).message}); nothing was written`, { params: { pack: name }, detail: (error as Error).message })
   }
   const hasManifest = async (dir: string): Promise<boolean> => {
     try {
@@ -535,11 +537,8 @@ async function swapFromMarket(deps: {
   const tmpRoot = await mkdtemp(join(tmpdir(), `docwright-update-${name}-`))
   let installedVersion = ''
   try {
-    const tgzPath = join(tmpRoot, 'pack.tgz')
-    await writeFile(tgzPath, bytes)
     const extractDir = join(tmpRoot, 'x')
-    await execFileAsync('mkdir', ['-p', extractDir])
-    const packDir = await extractPackDir(tgzPath, extractDir, name)
+    const packDir = await extractPackDir(bytes, extractDir, name)
     let manifest: { name?: unknown; version?: unknown }
     try {
       manifest = JSON.parse(await readFile(join(packDir, 'manifest.json'), 'utf8')) as { name?: unknown; version?: unknown }

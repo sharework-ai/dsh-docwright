@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -59,5 +59,33 @@ describe('pack-zip packaging (settings page round-trip)', () => {
     }) as unknown as typeof fetch
     const zip = await suiteZipBytes('http://market', 'cosmic', fetchImpl)
     expect(zip.length).toBeGreaterThan(200)
+  })
+
+  it('extracts tarball entries to disk (nested dirs, ustar prefix long names, dir entries skipped)', async () => {
+    const { writeTarballEntries } = await import('../src/pack-zip.ts')
+    const { gzipSync } = await import('node:zlib')
+    const enc = new TextEncoder()
+    const entry = (name: string, prefix: string, content: string, type = '0') => {
+      const body = Buffer.from(content, 'utf8')
+      const h = new Uint8Array(512)
+      h.set(enc.encode(name), 0)
+      if (prefix) h.set(enc.encode(prefix), 345)
+      h.set(enc.encode(body.length.toString(8).padStart(11, '0') + ' '), 124)
+      h[156] = type.charCodeAt(0)
+      const pad = Buffer.alloc((512 - body.length % 512) % 512)
+      return Buffer.concat([Buffer.from(h), body, pad])
+    }
+    const longPrefix = 'd'.repeat(90) + '/longprefix'
+    const tar = Buffer.concat([
+      entry('deep/nested/manifest.json', '', '{"name":"demo-pack"}'),
+      entry('file.txt', longPrefix, 'hello'),
+      entry('somedir/', '', '', '5'),
+      Buffer.alloc(1024),
+    ])
+    const dir = join(await mkdtemp(join(tmpdir(), 'pack-zip-extract-')), 'x')
+    await writeTarballEntries(gzipSync(tar), dir)
+    expect(await readFile(join(dir, 'deep', 'nested', 'manifest.json'), 'utf8')).toBe('{"name":"demo-pack"}')
+    expect(await readFile(join(dir, 'd'.repeat(90), 'longprefix', 'file.txt'), 'utf8')).toBe('hello')
+    await rm(dir, { recursive: true, force: true })
   })
 })
