@@ -1,0 +1,36 @@
+{
+  "name": "walkthrough-doc",
+  "version": "0.2.0",
+  "description": {
+    "en": "Walkthrough document (self-contained tree): merges the plan (course, chapters, narrative), every addressed walkthrough-process record, and each referenced shot demo into ONE publishable tree — chapters nest processes, processes nest the walk results and the full demo. doc/matches-merge rebuilds the expected tree from the upstreams (skipping excluded) and compares field by field, so copying mistakes are rejected while the reader still gets one self-contained document.",
+    "zh": "走查文档（自包含树）：把计划（课程、章节、叙事）、每条走查记录、以及各记录引用的 shot 演示合并成一棵可发布的树——章节嵌流程，流程嵌走查结果与完整演示。doc/matches-merge 规则从上游重建期望树（跳过 excluded 里点名的流程）并逐字段比对，抄写错误会被拦下，读者拿到的仍是一棵自包含的树。"
+  },
+  "consumes": [
+    "walkthrough-plan",
+    "walkthrough-process",
+    "shot-compose"
+  ],
+  "languages": [
+    "zh-CN"
+  ],
+  "params": {
+    "topicNoPattern": {
+      "type": "string",
+      "description": {
+        "zh": "从链头 walkthrough-plan 回执继承，不在本包声明默认值。",
+        "en": "Inherited from the walkthrough-plan chain-head receipt; no default here."
+      }
+    },
+    "topicNo": {
+      "type": "string",
+      "description": {
+        "zh": "由引擎派生并沿链继承；驱动产物命名 <artifactPrefix>-<topicNo>。",
+        "en": "Derived by the engine and inherited along the chain; drives <artifactPrefix>-<topicNo> naming."
+      }
+    }
+  },
+  "requiresTopic": true,
+  "artifactPrefix": "WALKDOC",
+  "materialsRoot": "input",
+  "reuse": true
+}

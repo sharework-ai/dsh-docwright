@@ -1,0 +1,109 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "shot-compose keyframe plan (in-memory interchange contract)",
+  "description": "The data contract between motion-lib.buildPlayback and every renderer. This schema documents the contract; the executable check is validatePlan() in motion-lib.js (zero-dependency, fail-loud). Note: hold entries (final caption) carry dur = Infinity in memory — not JSON-serializable, rendered as a permanent freeze.",
+  "type": "object",
+  "required": ["totalMs", "shots"],
+  "properties": {
+    "totalMs": { "type": "number", "exclusiveMinimum": 0 },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["file", "nativeW", "nativeH", "visibleFrom", "visibleUntil", "exit", "transforms", "boxEvents", "captions", "showCaptions", "captionMinMs", "minShotMs"],
+        "properties": {
+          "file": { "type": "string", "minLength": 1 },
+          "nativeW": { "type": "number", "exclusiveMinimum": 0 },
+          "nativeH": { "type": "number", "exclusiveMinimum": 0 },
+          "stepIndex": { "type": "number" },
+          "subtitle": { "type": "string" },
+          "description": { "type": "string" },
+          "visibleFrom": { "type": "number" },
+          "visibleUntil": { "type": "number" },
+          "transformed": { "type": "boolean" },
+          "minShotMs": { "type": "number" },
+          "showCaptions": { "type": "boolean" },
+          "captionMinMs": { "type": "number" },
+          "lastCaptionEnd": { "type": "number" },
+          "enter": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["t0", "dur", "style"],
+                "properties": {
+                  "t0": { "type": "number" },
+                  "dur": { "type": "number", "exclusiveMinimum": 0 },
+                  "style": { "const": "slideRight" }
+                }
+              }
+            ]
+          },
+          "exit": {
+            "type": "object",
+            "required": ["t0", "dur", "style"],
+            "properties": {
+              "t0": { "type": "number" },
+              "dur": { "type": "number", "minimum": 0 },
+              "style": { "enum": ["slideRight", "fade", "holdBoxes"] }
+            }
+          },
+          "transforms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["kind", "t0", "dur"],
+              "properties": {
+                "kind": { "enum": ["pan", "zoom", "restore"] },
+                "t0": { "type": "number" },
+                "dur": { "type": "number", "exclusiveMinimum": 0 },
+                "pan": {
+                  "type": "object",
+                  "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+                },
+                "scale": { "type": "number", "exclusiveMinimum": 1 },
+                "anchor": {
+                  "type": "object",
+                  "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+                }
+              }
+            }
+          },
+          "boxEvents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["kind", "t0", "dur"],
+              "properties": {
+                "kind": { "enum": ["fadeIn", "fadeAll", "focus", "blur", "transfer"] },
+                "t0": { "type": "number" },
+                "dur": { "type": "number", "exclusiveMinimum": 0 },
+                "box": { "type": "object" },
+                "fromRect": {
+                  "type": "object",
+                  "properties": {
+                    "x": { "type": "number" }, "y": { "type": "number" },
+                    "w": { "type": "number" }, "h": { "type": "number" }
+                  }
+                }
+              }
+            }
+          },
+          "captions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["t0", "dur", "text"],
+              "properties": {
+                "t0": { "type": "number" },
+                "dur": { "type": "number", "exclusiveMinimum": 0 },
+                "text": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

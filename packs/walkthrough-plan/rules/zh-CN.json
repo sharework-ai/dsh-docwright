@@ -1,0 +1,44 @@
+[
+  {
+    "id": "plan/op-desc-min-length",
+    "severity": "error",
+    "given": "$.chapters[*].processes[*]",
+    "field": "operationDescription",
+    "kind": "minLength",
+    "min": 20,
+    "suggestion": "流程操作描述太短：写清这一流程在系统里做什么操作、达成什么业务结果，录制阶段要照它实跑，至少写满 20 字。"
+  },
+  {
+    "id": "plan/proc-desc-min-length",
+    "severity": "warning",
+    "given": "$.chapters[*].processes[*]",
+    "field": "description",
+    "kind": "minLength",
+    "min": 10,
+    "suggestion": "流程描述太短：补一句该流程达成的业务结果与业务背景。"
+  },
+  {
+    "id": "plan/chapter-desc-min-length",
+    "severity": "warning",
+    "given": "$.chapters[*]",
+    "field": "description",
+    "kind": "minLength",
+    "min": 10,
+    "suggestion": "章节描述太短：写清业务全景要呈现什么，它同时是 overview 动效（lottie）的编写依据。"
+  },
+  {
+    "id": "plan/title-placeholder-forbidden",
+    "severity": "error",
+    "given": "$.chapters[*].processes[*]",
+    "field": "title",
+    "kind": "forbiddenKeywords",
+    "keywords": [
+      "待定",
+      "TBD",
+      "等等",
+      "略",
+      "TODO"
+    ],
+    "suggestion": "流程标题含占位词（待定/TBD/等等/略/TODO）：规划阶段就定成确定的标题，不留到录制阶段。"
+  }
+]

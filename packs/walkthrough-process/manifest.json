@@ -1,0 +1,49 @@
+{
+  "name": "walkthrough-process",
+  "version": "0.2.0",
+  "description": {
+    "en": "One walkthrough record per process (flat): consumes the walkthrough-plan artifact (fanout {array: 'chapters.processes', depth: 2, idField: name}) and a green shot-compose artifact (matched by shotId). Carries only what the walk produced — expected results, issues, faqs, assumptions, test data, remark — plus identity keys (course/chapter/name), a title display cache, and shot = the shotId of this process's demo. UI-less processes (plan hasUi:false) omit shot.",
+    "zh": "每个流程一份走查记录（拍平）：消费 walkthrough-plan 产物（fanout {array: 'chapters.processes', depth: 2, idField: name}）与一份绿色 shot-compose 产物（按 shotId 匹配）。只携带走查产生的信息——预期与实际、问题、问答、假设、测试数据、备注——加上身份键（course/chapter/name）、标题显示缓存，以及 shot（本流程演示的 shotId）。无界面流程（计划 hasUi:false）不带 shot。"
+  },
+  "consumes": [
+    "walkthrough-plan",
+    "shot-compose"
+  ],
+  "fanout": {
+    "array": "chapters.processes",
+    "depth": 2,
+    "idField": "name",
+    "titleField": "title"
+  },
+  "languages": [
+    "zh-CN"
+  ],
+  "params": {
+    "targetIndex": {
+      "type": "number",
+      "required": true,
+      "description": {
+        "zh": "walkthrough-plan 产物 processes[] 的 1 起始序号；缺失时引擎列出候选。",
+        "en": "1-based position in the plan artifact's processes[]; candidates are listed when missing."
+      }
+    },
+    "topicNoPattern": {
+      "type": "string",
+      "description": {
+        "zh": "从链头 walkthrough-plan 回执继承，不在本包声明默认值。",
+        "en": "Inherited from the walkthrough-plan chain-head receipt; no default here."
+      }
+    },
+    "topicNo": {
+      "type": "string",
+      "description": {
+        "zh": "由引擎派生并沿链继承；驱动产物命名 <artifactPrefix>-<topicNo>。",
+        "en": "Derived by the engine and inherited along the chain; drives <artifactPrefix>-<topicNo> naming."
+      }
+    }
+  },
+  "requiresTopic": true,
+  "artifactPrefix": "WALK",
+  "materialsRoot": "input",
+  "reuse": true
+}

@@ -1,0 +1,149 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Walkthrough Document (self-contained tree)",
+  "description": "The published walkthrough as one tree: meta (title/version/date are the document's own), the plan's course/overview/prepare, excluded (a decision list naming walked-but-unpublished processes), and chapters[] nesting processes[] with the walk results and the full embedded demo. No name references point into the body — the reader and the renderer never leave the tree.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "docType",
+    "language",
+    "meta",
+    "course",
+    "chapters"
+  ],
+  "properties": {
+    "docType": {
+      "const": "walkthrough-doc"
+    },
+    "language": {
+      "type": "string",
+      "description": "Artifact language, e.g. zh-CN"
+    },
+    "meta": {
+      "type": "object",
+      "description": "The document's own identity",
+      "additionalProperties": true,
+      "required": ["title", "version"],
+      "properties": {
+        "title": { "type": "string", "description": "Document title shown in the masthead and <title>" },
+        "version": { "type": "string", "description": "Document version, e.g. V0.1" },
+        "date": { "type": "string", "description": "Document date, ISO form" }
+      }
+    },
+    "course": {
+      "type": "object",
+      "description": "Course snapshot copied from the plan (full: name/title/systemName/accessUrls/scope)",
+      "additionalProperties": true,
+      "required": ["name", "title", "systemName", "accessUrls", "scope"],
+      "properties": {
+        "name": { "type": "string" },
+        "title": { "type": "string" },
+        "systemName": { "type": "string" },
+        "accessUrls": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "scope": { "type": "string" }
+      }
+    },
+    "overview": {
+      "type": "object",
+      "description": "业务全景叙事（从计划原样复制，渲染为开篇三屏）。恰好 3 条 beat。",
+      "additionalProperties": false,
+      "required": ["beats"],
+      "properties": {
+        "beats": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["h1", "lede", "whyTitle", "why"],
+            "properties": {
+              "h1": { "type": "string", "description": "大标题，两行以内（用 <br> 分行）" },
+              "lede": { "type": "string", "description": "导语一段" },
+              "whyTitle": { "type": "string", "description": "右侧小栏标题" },
+              "why": { "type": "string", "description": "右侧小栏正文" },
+              "title": { "type": "string", "description": "本屏配图的标题" },
+              "note": { "type": "string", "description": "本屏左栏底部的范围脚注" },
+              "imageNote": { "type": "string", "description": "配图下方的一句话图注" },
+              "imageHint": { "type": "string", "description": "配图标签栏右侧的短提示" },
+              "imageUrl": { "type": "string", "description": "本屏专属配图路径" }
+            }
+          }
+        }
+      }
+    },
+    "prepare": {
+      "type": "object",
+      "description": "演示准备弹窗数据（从计划原样复制）",
+      "additionalProperties": false,
+      "required": ["title", "description", "items", "hints"],
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "items": { "type": "array", "maxItems": 10, "items": { "type": "object", "additionalProperties": false, "required": ["title", "placeholder"], "properties": { "title": { "type": "string" }, "placeholder": { "type": "string" } } } },
+        "hints": { "type": "array", "maxItems": 5, "items": { "type": "string" } },
+        "note": { "type": "string" }
+      }
+    },
+    "excluded": {
+      "type": "array",
+      "description": "已走查但本次不发布的流程，附原因。这是唯一保留的名字清单：拼装时跳过这些流程，规则检查它们没有同时出现在树里。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "reason"],
+        "properties": {
+          "name": { "type": "string", "description": "已走查流程的 name" },
+          "reason": { "type": "string", "description": "为什么不纳入本次发布" }
+        }
+      }
+    },
+    "chapters": {
+      "type": "array",
+      "description": "Ordered chapters mirroring the plan; each nests its walked processes with results and demos. UI-less processes (hasUi:false) carry no demo.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["name", "title", "description", "processes"],
+        "properties": {
+          "name": { "type": "string" },
+          "title": { "type": "string", "description": "Business-overview headline of the chapter" },
+          "description": { "type": "string" },
+          "hintTitle": { "type": "string" },
+          "hint": { "type": "string" },
+          "remark": { "type": "string" },
+          "overview": { "type": "object", "additionalProperties": true, "description": "Overview material block copied from the plan" },
+          "processes": {
+            "type": "array",
+            "description": "Walked processes of this chapter in plan order",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["name", "title", "description", "roles", "expectedResults"],
+              "properties": {
+                "name": { "type": "string" },
+                "title": { "type": "string" },
+                "description": { "type": "string" },
+                "hintTitle": { "type": "string" },
+                "hint": { "type": "string" },
+                "operationDescription": { "type": "string", "description": "Operation description copied from the plan" },
+                "roles": { "type": "array", "minItems": 1 },
+                "expectedResults": { "type": "array", "minItems": 1 },
+                "issues": { "type": "array" },
+                "faqs": { "type": "array" },
+                "assumptions": { "type": "array" },
+                "testData": { "type": "array" },
+                "remark": { "type": "string" },
+                "demo": {
+                  "type": "object",
+                  "description": "The full embedded shot-compose document (publication snapshot of the shot artifact); omitted for UI-less processes"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

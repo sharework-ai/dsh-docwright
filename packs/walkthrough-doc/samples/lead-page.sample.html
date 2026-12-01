@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- walkthrough-doc lead-page sample: a STYLE TEMPLATE for the lead section.
+     The renderer fills every [data-slot] element from the artifact; keep the
+     data-slot attributes and element types, restyle anything else freely.
+     Use with: node render-html.mjs <artifact.json> --lead-page <this-file> -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>lead page sample</title>
+<style>
+  /* optional page-specific styles; theme vars (--ink/--fg/--panel/...) are
+     inherited from the host document, so hard-code as little as possible */
+  .lead-hero { padding: 32px 0 8px; }
+  .lead-hero h1 { font-size: 28px; margin: 0 0 8px; }
+  .lead-note { font-size: 13px; color: var(--muted, #667971); }
+</style>
+</head>
+<body>
+<section class="chapter lead-hero">
+  <div class="eyebrow">走查说明</div>
+  <h1 data-slot="title">（标题占位：自动填入 meta.title）</h1>
+  <p class="lead-note"><span data-slot="version"></span> · <span data-slot="system"></span></p>
+  <h2>走查范围</h2>
+  <p class="lede" data-slot="scope">（范围占位：自动填入 course.scope）</p>
+  <div data-slot="access-urls"><!-- 入口地址列表 --></div>
+  <div data-slot="screenshot-note"><!-- 截图来源说明 --></div>
+  <h2>业务全景</h2>
+  <div data-slot="overview"><!-- 全景 beats，自动生成 --></div>
+  <p class="lead-note">本页为 lead page 样式模板填充结果；后续章节见下方走查流程。</p>
+</section>
+</body>
+</html>

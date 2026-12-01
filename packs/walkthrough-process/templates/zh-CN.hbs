@@ -1,0 +1,58 @@
+# 流程走查记录：{{title}}（`{{name}}`）
+
+- 所属课程：{{course}}
+- 所属章节：{{chapter}}
+{{#if shot}}
+- 演示标识：`{{shot}}`（交互式播放器与静态排版图由 shot 产物导出）
+{{else}}
+- 无界面流程：无截图演示
+{{/if}}
+
+## 预期结果
+
+|预期|实际|复核状态|
+|---|---|---|
+{{#each record.expectedResults}}
+|{{description}}|{{actual}}|{{status}}|
+{{/each}}
+
+{{#if record.faqs}}
+## 常见问答
+
+{{#each record.faqs}}
+### {{question}}
+
+{{answer}}
+{{/each}}
+{{/if}}
+
+{{#if record.assumptions}}
+## 假设条件
+
+{{#each record.assumptions}}
+- {{this}}
+{{/each}}
+{{/if}}
+
+{{#if record.testData}}
+## 测试数据
+
+{{#each record.testData}}
+- {{this}}
+{{/each}}
+{{/if}}
+
+{{#if record.issues}}
+## 问题记录
+
+|标题|严重等级|说明|
+|---|---|---|
+{{#each record.issues}}
+|{{title}}|{{severity}}|{{description}}|
+{{/each}}
+{{/if}}
+
+{{#if record.remark}}
+
+备注：{{record.remark}}
+{{/if}}

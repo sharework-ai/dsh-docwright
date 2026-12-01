@@ -1,0 +1,163 @@
+{
+  "docType": "shot-compose",
+  "language": "zh-CN",
+  "shotId": "OP-01",
+  "operation": "登录工单系统并重置密码：演示从打开登录页到提交重置请求的完整操作过程",
+  "canvas": {
+    "x": 4.52,
+    "y": 1.93,
+    "w": 8.57,
+    "h": 4.49
+  },
+  "steps": [
+    {
+      "index": 1,
+      "title": "打开登录页并定位登录入口",
+      "description": "浏览器访问工单系统地址，进入登录页，在页面中央找到账号与密码输入栏位，确认右下角的“登录”按钮位置。",
+      "uiAction": true,
+      "shots": [
+        {
+          "file": "login-page.png",
+          "nativeW": 1920,
+          "nativeH": 1080,
+          "regions": [
+            {
+              "id": "account-input",
+              "label": "账号输入栏位",
+              "desc": "账号输入栏位：填入工号登录",
+              "rect": [
+                0.15625,
+                0.518518518519,
+                0.34375,
+                0.592592592593
+              ],
+              "scope": "both",
+              "present": "zoom"
+            },
+            {
+              "id": "login-button",
+              "label": "登录按钮",
+              "desc": "右下角的登录按钮：确认位置后点击",
+              "rect": [
+                0.666666666667,
+                0.518518518519,
+                0.8125,
+                0.592592592593
+              ],
+              "scope": "both",
+              "present": "fade"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "title": "填写账号密码并登录",
+      "description": "在账号输入栏位填入工号，在密码栏位填入密码，点击“登录”按钮，等待页面跳转到工单首页。",
+      "uiAction": true,
+      "shots": [
+        {
+          "file": "login-submit.png",
+          "nativeW": 1920,
+          "nativeH": 1080,
+          "regions": [
+            {
+              "id": "password-input",
+              "label": "密码输入栏位",
+              "desc": "密码输入栏位：填入登录密码",
+              "rect": [
+                0.15625,
+                0.62962962963,
+                0.3125,
+                0.703703703704
+              ],
+              "scope": "motion",
+              "present": "zoom"
+            },
+            {
+              "id": "submit-button",
+              "label": "登录提交按钮",
+              "desc": "点击提交登录，等待跳转",
+              "rect": [
+                0.666666666667,
+                0.518518518519,
+                0.8125,
+                0.592592592593
+              ],
+              "scope": "motion",
+              "present": "zoom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "title": "在重置对话框中提交请求",
+      "description": "点击“忘记密码”后弹出重置对话框，在对话框中填入绑定邮箱并点击“提交”，页面提示重置邮件已发送。",
+      "uiAction": true,
+      "boxReveal": "sequence",
+      "shots": [
+        {
+          "file": "reset-dialog.png",
+          "nativeW": 1280,
+          "nativeH": 800,
+          "regions": [
+            {
+              "id": "reset-submit",
+              "label": "重置提交按钮",
+              "desc": "填入绑定邮箱后点击提交",
+              "rect": [
+                0.15625,
+                0.65,
+                0.5625,
+                0.875
+              ],
+              "scope": "both",
+              "present": "zoom"
+            }
+          ]
+        },
+        {
+          "file": "reset-sent.png",
+          "nativeW": 1280,
+          "nativeH": 800,
+          "regions": [
+            {
+              "id": "reset-sent-tip",
+              "label": "重置邮件提示",
+              "desc": "页面提示重置邮件已发送",
+              "rect": [
+                0.3125,
+                0.375,
+                0.6875,
+                0.525
+              ],
+              "scope": "motion",
+              "present": "fade"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "big": {
+      "shot": "login-page.png",
+      "x": 5.0,
+      "y": 2.22,
+      "w": 4.6,
+      "h": 2.5875,
+      "scale": 0.23
+    },
+    "small": {
+      "shot": "reset-dialog.png",
+      "x": 10.9,
+      "y": 2.0,
+      "w": 2.0,
+      "h": 1.25,
+      "scale": 0.15
+    }
+  }
+}

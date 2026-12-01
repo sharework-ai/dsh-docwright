@@ -1,0 +1,120 @@
+# {{meta.title}}（{{meta.version}}）
+
+{{#if meta.date}}
+文档日期：{{meta.date}}
+{{/if}}
+
+- 系统：{{course.systemName}}
+- 入口：{{#each course.accessUrls}}{{this}}{{#unless @last}}、{{/unless}}{{/each}}
+- 范围：{{course.scope}}
+
+## 业务全景
+
+{{#each overview.beats}}
+### 全景 {{@index}}：{{{h1}}}
+
+{{lede}}
+
+{{whyTitle}}：{{why}}
+
+{{#if imageNote}}图注：{{imageNote}}
+{{/if}}{{/each}}
+
+{{#if excluded.length}}
+## 未纳入本次发布
+
+{{#each excluded}}
+- {{name}}：{{reason}}
+{{/each}}
+{{/if}}
+
+{{#each chapters}}
+## {{@index}}. {{title}}（{{name}}）
+
+{{description}}
+{{#if hint}}
+> {{#if hintTitle}}{{hintTitle}}：{{/if}}{{hint}}
+{{/if}}
+{{#if remark}}
+
+备注：{{remark}}
+{{/if}}
+
+{{#if processes.length}}
+{{#each processes}}
+### {{title}}（`{{name}}`）
+
+{{description}}
+{{#if hint}}
+
+> {{#if hintTitle}}{{hintTitle}}：{{/if}}{{hint}}
+{{/if}}
+
+角色：{{#each roles}}{{name}}（{{duty}}）{{#unless @last}}、{{/unless}}{{/each}}
+
+操作描述：{{operationDescription}}
+
+{{#if demo}}
+操作演示：{{demo.operation}}
+
+|序号|步骤|操作说明|
+|---|---|---|
+{{#each demo.steps}}
+|{{index}}|{{title}}|{{description}}|
+{{/each}}
+{{/if}}
+
+预期结果：
+
+|预期|实际|复核状态|
+|---|---|---|
+{{#each expectedResults}}
+|{{description}}|{{actual}}|{{status}}|
+{{/each}}
+
+{{#if faqs}}
+常见问答：
+
+{{#each faqs}}
+- **{{question}}** {{answer}}
+{{/each}}
+{{/if}}
+{{#if assumptions}}
+
+假设条件：{{#each assumptions}}{{this}}{{#unless @last}}；{{/unless}}{{/each}}
+{{/if}}
+{{#if testData}}
+
+测试数据：{{#each testData}}{{this}}{{#unless @last}}；{{/unless}}{{/each}}
+{{/if}}
+{{#if issues}}
+
+问题记录：
+
+|标题|严重等级|说明|
+|---|---|---|
+{{#each issues}}
+|{{title}}|{{severity}}|{{description}}|
+{{/each}}
+{{/if}}
+{{#if remark}}
+
+备注：{{remark}}
+{{/if}}
+{{/each}}
+{{else}}
+
+本章流程尚未纳入走查记录。
+{{/if}}
+{{/each}}
+
+---
+
+交互式 HTML 指引由内置导出器渲染：`node exporters/render-html.mjs <本产物JSON> -o <output>/generate/<名称>.html`。
+
+可选参数（前后置页面）：
+
+- `--lead-page <file.html>`：lead 页（完整 HTML 或 body 片段），插入到走查章节之前；同时不再输出内置的「走查范围」「业务全景」。页面里用 `data-slot="title|version|system|scope|access-urls|screenshot-note|overview"` 标注占位元素，渲染时自动填入产物内容。样式模板见 `samples/lead-page.sample.html`。
+- `--lead-content <file.md>`：只有文字内容时，用内置的 lead 模板渲染这段 Markdown 简易文本（# 标题 / - 列表 / 空行分段）。
+- `--tail-page <file.html>`：接续页，追加到走查章节之后。
+- 其余参数：`--lang L`（默认取产物 language）、`--images-dir <dir>`。

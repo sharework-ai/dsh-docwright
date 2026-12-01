@@ -1,0 +1,199 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Walkthrough Plan (pure tree)",
+  "description": "One walkthrough planned: course (identity and access), chapters[] in order, each nesting processes[] (the fan-out source for walkthrough-process via the chapters.processes path), overview beats and the prepare dialog. Process names are unique across the whole plan; UI-less processes declare hasUi:false.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "docType",
+    "language",
+    "course",
+    "chapters"
+  ],
+  "properties": {
+    "docType": {
+      "const": "walkthrough-plan"
+    },
+    "language": {
+      "type": "string",
+      "description": "Artifact language, e.g. zh-CN"
+    },
+    "course": {
+      "type": "object",
+      "description": "The walkthrough's top-level identity: which system, how to access it, what is in scope",
+      "additionalProperties": true,
+      "required": ["name", "title", "systemName", "accessUrls", "scope"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Course id: underscore English, no hyphens"
+        },
+        "title": { "type": "string", "description": "Human-readable walkthrough title" },
+        "systemName": { "type": "string", "description": "Name of the system being walked through" },
+        "accessUrls": {
+          "type": "array",
+          "description": "System entry URLs used during the walkthrough",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "scope": { "type": "string", "description": "What this walkthrough covers and to what depth" },
+        "screenshotNote": { "type": "string", "description": "截图来源说明一句话（渲染在截图面板底部与导出记录中），如：走查实跑截图 2026-11-16 · 中文界面" }
+      }
+    },
+    "chapters": {
+      "type": "array",
+      "description": "Ordered chapters; each nests its processes in walk order — the fan-out source is the chapters.processes path",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["name", "title", "description", "processes"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "description": "Chapter id: underscore English, no hyphens"
+          },
+          "title": { "type": "string", "description": "Business-overview headline of the chapter" },
+          "description": { "type": "string", "description": "What this chapter's business panorama shows" },
+          "hintTitle": { "type": "string", "description": "Short heading above the hint block" },
+          "hint": { "type": "string", "description": "Reading hint for the chapter overview" },
+          "remark": { "type": "string", "description": "Footnote shown under the business overview" },
+          "mapSub": { "type": "string", "description": "业务地图节点副标题一行（≤20字，业务说法）；缺省取章节 description 前 20 字" },
+          "transition": { "type": "string", "description": "故事页底部交接句：本环节办结后，接下来去哪（指向下一环节的业务结果）" },
+          "reason": { "type": "string", "description": "故事页「系统为什么这样记录」段落（≤120字，讲机制的业务价值，不写组件/策略名）" },
+          "overview": {
+            "type": "object",
+            "description": "Overview diagram material — the basis for authoring the animated overview (e.g. lottie)",
+            "additionalProperties": true,
+            "properties": {
+              "sourceType": {
+                "enum": ["lottie", "image", "description"],
+                "description": "lottie = path to a lottie file; image = path to a static image; description = textual material description to author from"
+              },
+              "path": { "type": "string", "description": "Asset path when sourceType is lottie or image" },
+              "description": { "type": "string", "description": "What the overview depicts; for sourceType=description this is the authoring basis" },
+              "links": {
+                "type": "array",
+                "description": "External-link requirements: which component in the overview links to which process",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "required": ["component", "targetProcess"],
+                  "properties": {
+                    "component": { "type": "string", "description": "Component name as labelled in the overview" },
+                    "targetProcess": { "type": "string", "description": "Process name (chapters[].processes[].name) the component links to" }
+                  }
+                }
+              }
+            }
+          },
+          "processes": {
+            "type": "array",
+            "description": "Processes of this chapter in walk order; names unique across the whole plan",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["name", "title", "description", "operationDescription", "roles"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "description": "Process id: underscore English, no hyphens; unique across the plan"
+                },
+                "title": { "type": "string", "description": "Process title shown in the document" },
+                "description": { "type": "string", "description": "What business result this process achieves" },
+                "hintTitle": { "type": "string", "description": "Short heading above the process hint block" },
+                "hint": { "type": "string", "description": "Reading hint for the process" },
+                "operationDescription": {
+                  "type": "string",
+                  "description": "One-paragraph description of the operation to perform — the shot-compose pack's operation input"
+                },
+                "hasUi": {
+                  "type": "boolean",
+                  "description": "Whether this process has a system UI to screenshot. Default true; false = the walkthrough record omits the shot and the document renders text plus checklists (phone-side IVR steps, physical checks)."
+                },
+                "roles": {
+                  "type": "array",
+                  "description": "Roles involved in this process",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "required": ["name", "duty"],
+                    "properties": {
+                      "name": { "type": "string", "description": "Role name" },
+                      "duty": { "type": "string", "description": "What this role does in the process" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "prepare": {
+      "type": "object",
+      "description": "演示准备弹窗数据（课程级，渲染为\"演示准备\"对话框）。items≤10、hints≤5 会强制校验。",
+      "additionalProperties": false,
+      "required": ["title", "description", "items", "hints"],
+      "properties": {
+        "title": { "type": "string", "description": "对话框标题，如：演示准备 · 待补项在此填写" },
+        "description": { "type": "string", "description": "一段固定案例说明，描述本走查的端到端业务口径" },
+        "items": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "待补项输入框，最多10项；title 是字段名（含案例参考值），placeholder 是输入框占位文本",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "placeholder"],
+            "properties": {
+              "title": { "type": "string", "description": "字段名，建议带案例参考值，如：坐席账号（案例 u100001）" },
+              "placeholder": { "type": "string", "description": "输入框占位，如：待补：坐席账号" }
+            }
+          }
+        },
+        "hints": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "type": "string" },
+          "description": "开始前逐项核对的检查项，最多5条"
+        },
+        "note": { "type": "string", "description": "红色提示文本：待补事项与数据来源说明" }
+      }
+    },
+    "overview": {
+      "type": "object",
+      "description": "业务全景叙事（渲染为开篇三屏）。恰好 3 条 beat：总览闭环 / 本流程关键机制 / 办结之后的流转。",
+      "additionalProperties": false,
+      "required": ["beats"],
+      "properties": {
+        "beats": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["h1", "lede", "whyTitle", "why"],
+            "properties": {
+              "h1": { "type": "string", "description": "大标题，两行以内（用 <br> 分行）" },
+              "lede": { "type": "string", "description": "导语一段，概括这一屏讲什么" },
+              "whyTitle": { "type": "string", "description": "右侧小栏标题" },
+              "why": { "type": "string", "description": "右侧小栏正文，讲业务价值或机制原因，不写实现细节" },
+              "title": { "type": "string", "description": "本屏配图的标题（图上方标签）" },
+              "note": { "type": "string", "description": "本屏左栏底部的范围脚注（可用 <br> 分行）" },
+              "imageNote": { "type": "string", "description": "配图下方的一句话图注（可用 <br> 分行）" },
+              "imageHint": { "type": "string", "description": "配图标签栏右侧的短提示" },
+              "imageUrl": { "type": "string", "description": "本屏专属配图路径；缺省时沿用默认业务关系地图渲染" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "docType": "walkthrough-process",
+  "language": "zh-CN",
+  "course": "order_service",
+  "chapter": "order_entry",
+  "name": "create_order",
+  "title": "创建订单",
+  "shot": "OP-01",
+  "record": {
+    "expectedResults": [
+      {
+        "description": "提交后生成订单编号并出现在订单列表首位",
+        "actual": "订单编号 ORD-20261116-001 生成，列表首位可见",
+        "status": "符合预期"
+      }
+    ],
+    "issues": [],
+    "faqs": [
+      {
+        "question": "提交后订单编号在哪里看？",
+        "answer": "提交成功后页面顶部会显示订单编号，同时订单列表的第一行就是这条新订单。"
+      }
+    ],
+    "remark": "本流程截图取自走查当日实跑环境。",
+    "assumptions": [
+      "走查账号已开通订单录入权限"
+    ],
+    "testData": [
+      "客户名称：示例贸易公司",
+      "商品明细：示例商品 x2"
+    ]
+  }
+}

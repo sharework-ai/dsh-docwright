@@ -1,0 +1,45 @@
+{
+  "name": "walkthrough-plan",
+  "version": "0.2.0",
+  "description": {
+    "en": "Walkthrough plan (pure tree): course identity and access, chapters[] each nesting processes[] (plan info: name/title/description/operationDescription/hasUi/roles), overview beats and the prepare dialog. chapters[].processes[] is the nested fan-out source for walkthrough-process (fanout array path chapters.processes, depth 2); process names are unique across the plan; UI-less processes declare hasUi:false.",
+    "zh": "走查规划（纯树）：给定系统访问方式、功能描述与走查范围，规划一次系统走查——course（课程身份与入口）、chapters[]（业务全景与章节叙事）每章内嵌 processes[]（流程计划信息：名称/标题/描述/操作描述/hasUi/角色）、overview（业务全景三屏）与 prepare（演示准备）。chapters[].processes[] 是 walkthrough-process 的嵌套扇出源（fanout 数组路径 chapters.processes, depth 2）；流程名全文唯一，无界面流程标 hasUi:false。"
+  },
+  "consumes": [],
+  "languages": [
+    "zh-CN"
+  ],
+  "params": {
+    "topicNoPattern": {
+      "type": "string",
+      "default": "^(.+)$",
+      "required": true,
+      "confirm": false,
+      "description": {
+        "zh": "从话题名提取走查编号的正则（首个捕获组，否则整体匹配），默认取整个话题名；产物命名为 <artifactPrefix>-<topicNo>，下游包沿回执继承。",
+        "en": "Regex (first capture group, else whole match) extracting the walkthrough number from the topic name; default takes the whole topic name; artifacts are named <artifactPrefix>-<topicNo>, inherited downstream via receipts."
+      }
+    },
+    "topicNo": {
+      "type": "string",
+      "description": {
+        "zh": "由引擎派生：用 topicNoPattern 从话题名提取的走查编号；产物命名为 <artifactPrefix>-<topicNo>。",
+        "en": "Derived by the engine: walkthrough number extracted from the topic name via topicNoPattern; artifacts are named <artifactPrefix>-<topicNo>."
+      }
+    },
+    "namePattern": {
+      "type": "string",
+      "default": "^[a-z][a-z0-9_]*$",
+      "required": false,
+      "confirm": false,
+      "description": {
+        "zh": "chapter 与 process 名称必须匹配的正则（rule plan/name-pattern）：默认下划线小写英文、字母开头、不带连字符；设为空字符串关闭检查。加载与保存时编译校验。",
+        "en": "Regex every chapter and process name must match (rule plan/name-pattern): default lower-case underscore English starting with a letter, no hyphens; set to the empty string to disable. Compile-checked at load and on save."
+      }
+    }
+  },
+  "requiresTopic": true,
+  "artifactPrefix": "WALKPLAN",
+  "materialsRoot": "input",
+  "reuse": true
+}

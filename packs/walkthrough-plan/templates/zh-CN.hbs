@@ -1,0 +1,74 @@
+# 走查规划：{{course.title}}
+
+- 系统：{{course.systemName}}
+- 入口：{{#each course.accessUrls}}{{this}}{{#unless @last}}、{{/unless}}{{/each}}
+- 范围：{{course.scope}}
+
+## 章节
+
+{{#each chapters}}
+### {{@index}}. {{title}}（{{name}}）
+
+{{description}}
+{{#if hint}}
+> {{#if hintTitle}}{{hintTitle}}：{{/if}}{{hint}}
+{{/if}}
+{{#if remark}}
+备注：{{remark}}
+{{/if}}
+{{#if overview}}
+- 全景素材：{{overview.sourceType}}{{#if overview.path}}（{{overview.path}}）{{/if}}{{#if overview.description}}——{{overview.description}}{{/if}}
+{{#each overview.links}}
+- 外链：{{component}} → {{targetProcess}}
+{{/each}}
+{{/if}}
+
+#### 流程
+
+{{#each processes}}
+- **{{title}}**（`{{name}}`）：{{description}}
+  - 操作描述：{{operationDescription}}
+  - 角色：{{#each roles}}{{name}}（{{duty}}）{{#unless @last}}、{{/unless}}{{/each}}
+{{/each}}
+{{/each}}
+
+## 业务全景
+
+{{#if overview}}
+{{#each overview.beats}}
+### 全景 {{@index}}：{{{h1}}}
+
+{{lede}}
+
+{{whyTitle}}：{{why}}
+
+{{#if title}}配图标题：{{title}}
+{{/if}}{{#if note}}范围脚注：{{note}}
+{{/if}}{{#if imageNote}}图注：{{imageNote}}
+{{/if}}{{#if imageHint}}图上提示：{{imageHint}}
+{{/if}}{{#if imageUrl}}配图：{{imageUrl}}
+{{/if}}{{/each}}
+{{else}}
+（未生成业务全景三屏。）
+{{/if}}
+
+## 演示准备
+
+{{#if prepare}}
+{{prepare.description}}
+
+{{#each prepare.items}}
+- {{title}}（{{placeholder}}）
+{{/each}}
+
+开始前逐项核实：
+{{#each prepare.hints}}
+- {{this}}
+{{/each}}
+{{#if prepare.note}}
+
+{{prepare.note}}
+{{/if}}
+{{else}}
+（未生成演示准备数据。）
+{{/if}}
