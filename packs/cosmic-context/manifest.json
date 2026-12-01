@@ -2,8 +2,8 @@
   "name": "cosmic-context",
   "version": "0.2.3",
   "description": {
-    "zh": "COSMIC 项目上下文：项目背景、概述、模块树（最多 3 级，带缩写编码）、角色（人员/组织/系统）、第三方系统、编号约定与设计原则；由项目档案（系统简介、模块划分、层级深度、角色、第三方系统）生成，需求特有内容不属于此处，模型推定项显式登记（根 pack，不消费上游）。",
-    "en": "COSMIC project context: project background, overview, module tree (up to 3 levels with abbreviation codes), roles (person/organization/system), third-party systems, ID conventions, and design principles; generated from a project profile (system intro, module breakdown, level depth, roles, third-party systems) — requirement-specific content does not belong here, with model-assumed items explicitly registered (root pack, no upstream consumed)."
+    "zh": "识别和梳理系统信息。根据给定的上下文信息和材料，梳理系统的背景、概述、分层模块、角色（人员/组织/系统）、第三方系统、编号约定与设计原则等内容，指导和规范后续COSMIC文档的生成过程。工作于工作区层级，输入来自于工作区的references子目录，输出是工作区的context子目录。",
+    "en": "Identify and organize system facts. From the context information and materials you provide, it lays out the system's background, overview, layered modules, roles (person/organization/system), third-party systems, ID conventions, and design principles, guiding and constraining how the later COSMIC documents are generated. Works at the workspace level: inputs come from the workspace's references subdirectory, outputs land in the workspace's context subdirectory."
   },
   "consumes": [],
   "scope": "workspace",

@@ -2,8 +2,8 @@
   "name": "cosmic-func",
   "version": "0.7.3",
   "description": {
-    "zh": "COSMIC 功能过程设计（针对一个功能）：给出扩写的功能描述，并将功能分解为功能过程（发起者、接收者、触发事件、主要数据组），从合格的 cosmic-req 产物细化而来（requires topic——每话题一条需求）。",
-    "en": "COSMIC functional-process design for one function: provides an expanded functional description and decomposes the function into functional processes (originator, receiver, origination event, major data groups) refined from a green cosmic-req artifact (requires topic — one requirement per topic)."
+    "zh": "进行概要设计。根据cosmic-req的产出，将功能分解为功能过程（发起者、接收者、触发事件、主要数据组）。",
+    "en": "Run high-level design. From the cosmic-req output, it decomposes the function into function processes (initiator, receiver, triggering event, main data groups)."
   },
   "consumes": [
     "cosmic-req"
