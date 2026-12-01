@@ -1,0 +1,299 @@
+{
+  "docType": "walkthrough-doc",
+  "language": "zh-CN",
+  "meta": {
+    "title": "订单服务系统走查",
+    "version": "V0.1",
+    "date": "2026-11-21"
+  },
+  "course": {
+    "name": "order_service",
+    "title": "订单服务系统走查",
+    "systemName": "订单服务系统",
+    "accessUrls": [
+      "https://orders.example.com/console"
+    ],
+    "scope": "覆盖订单从录入到发货的核心流程，走查一线操作岗在系统中的实际办理路径。",
+    "screenshotNote": "走查实跑截图 2026-11-08 · 系统界面"
+  },
+  "overview": {
+    "beats": [
+      {
+        "h1": "一张订单，<br>怎样从录入走到发货？",
+        "lede": "订单服务记录订单录入、拣货、发货的全过程。我们用一张简单订单，走完录入岗与复核岗的交接。",
+        "whyTitle": "先建立整体认识",
+        "why": "接下来按实际工作顺序讲解：订单录入、拣货复核、发货关闭，最后对照系统记录核查结果。",
+        "title": "业务关系地图",
+        "note": "本样稿范围：简单订单录入到发货流程<br>退换货、拼单渠道另按对应流程验收。",
+        "imageNote": "录入岗签到后订单才进派单池。<br>移动标记指示当前讲解位置。",
+        "imageHint": "一张订单案例 · 从录入到发货关闭",
+        "imageUrl": "assets/overview-beat1.png"
+      },
+      {
+        "h1": "订单能流转的前提：录入岗先就绪",
+        "lede": "录入岗登录系统并完成班次签到后，才能接单；未签到的账号不进入派单池。",
+        "whyTitle": "为什么从录入讲起",
+        "why": "未就绪的岗位不进派单池，订单会滞留——所以走查从登录与签到开始。",
+        "title": "业务关系地图",
+        "imageNote": "未签到的岗位不进派单池。<br>移动标记指示当前讲解位置。",
+        "imageHint": "一张订单案例 · 从录入到发货关闭",
+        "imageUrl": "assets/overview-beat2.png"
+      },
+      {
+        "h1": "发货之后，订单还要走两步",
+        "lede": "发货确认后订单进入异议窗口，期满自动转复核岗行政关闭；客户评价在发货前采集。",
+        "whyTitle": "关闭为什么先复核",
+        "why": "复核岗先核对记录与证据再关单，防止草率关闭；评分与发货凭证各自落库可查。",
+        "title": "业务关系地图",
+        "imageNote": "异议窗口期满自动转复核岗行政关闭。<br>评分在发货前采集完成。",
+        "imageHint": "一张订单案例 · 从录入到发货关闭",
+        "imageUrl": "assets/overview-beat3.png"
+      }
+    ]
+  },
+  "excluded": [
+    {
+      "name": "phone_notify",
+      "reason": "电话通知环节由人工线下完成，本轮未纳入走查记录。"
+    }
+  ],
+  "chapters": [
+    {
+      "name": "order_entry",
+      "title": "订单录入业务全景",
+      "description": "展示客户下单后订单如何进入系统、录入员如何核对并创建订单。",
+      "hintTitle": "阅读提示",
+      "hint": "先看全景图里的两个角色如何协作，再进入具体流程。",
+      "remark": "全景图基于 2026-11 版业务流程绘制。",
+      "overview": {
+        "sourceType": "description",
+        "description": "左侧为客户下单节点，右侧为录入员工作台节点，中间为订单数据流；组件间用箭头连接订单创建动作。",
+        "links": [
+          {
+            "component": "录入员工作台",
+            "targetProcess": "create_order"
+          }
+        ]
+      },
+      "processes": [
+        {
+          "name": "create_order",
+          "title": "创建订单",
+          "description": "录入员把客户口述的订单录入系统并提交生成正式订单。",
+          "hintTitle": "操作前提",
+          "hint": "需要已开通订单录入权限的账号。",
+          "operationDescription": "登录订单服务控制台，进入订单录入页，填写客户名称、商品明细与数量，点击提交并确认生成订单编号。",
+          "hasUi": true,
+          "roles": [
+            {
+              "name": "录入员",
+              "duty": "核对客户信息并录入订单明细"
+            }
+          ],
+          "expectedResults": [
+            {
+              "description": "提交后生成订单编号并出现在订单列表首位",
+              "actual": "订单编号 ORD-20261116-001 生成，列表首位可见",
+              "status": "符合预期"
+            }
+          ],
+          "issues": [],
+          "faqs": [
+            {
+              "question": "提交后订单编号在哪里看？",
+              "answer": "提交成功后页面顶部会显示订单编号，同时订单列表的第一行就是这条新订单。"
+            }
+          ],
+          "assumptions": [
+            "走查账号已开通订单录入权限"
+          ],
+          "testData": [
+            "客户名称：示例贸易公司",
+            "商品明细：示例商品 x2"
+          ],
+          "remark": "本流程截图取自走查当日实跑环境。",
+          "demo": {
+            "docType": "shot-compose",
+            "language": "zh-CN",
+            "shotId": "OP-01",
+            "operation": "登录工单系统并重置密码：演示从打开登录页到提交重置请求的完整操作过程",
+            "canvas": {
+              "x": 4.52,
+              "y": 1.93,
+              "w": 8.57,
+              "h": 4.49
+            },
+            "steps": [
+              {
+                "index": 1,
+                "title": "打开登录页并定位登录入口",
+                "description": "浏览器访问工单系统地址，进入登录页，在页面中央找到账号与密码输入栏位，确认右下角的“登录”按钮位置。",
+                "uiAction": true,
+                "shots": [
+                  {
+                    "file": "login-page.png",
+                    "nativeW": 1920,
+                    "nativeH": 1080,
+                    "regions": [
+                      {
+                        "id": "account-input",
+                        "label": "账号输入栏位",
+                        "desc": "账号输入栏位：填入工号登录",
+                        "rect": [
+                          0.15625,
+                          0.518518518519,
+                          0.34375,
+                          0.592592592593
+                        ],
+                        "scope": "both",
+                        "present": "zoom"
+                      },
+                      {
+                        "id": "login-button",
+                        "label": "登录按钮",
+                        "desc": "右下角的登录按钮：确认位置后点击",
+                        "rect": [
+                          0.666666666667,
+                          0.518518518519,
+                          0.8125,
+                          0.592592592593
+                        ],
+                        "scope": "both",
+                        "present": "fade"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "index": 2,
+                "title": "填写账号密码并登录",
+                "description": "在账号输入栏位填入工号，在密码栏位填入密码，点击“登录”按钮，等待页面跳转到工单首页。",
+                "uiAction": true,
+                "shots": [
+                  {
+                    "file": "login-submit.png",
+                    "nativeW": 1920,
+                    "nativeH": 1080,
+                    "regions": [
+                      {
+                        "id": "password-input",
+                        "label": "密码输入栏位",
+                        "desc": "密码输入栏位：填入登录密码",
+                        "rect": [
+                          0.15625,
+                          0.62962962963,
+                          0.3125,
+                          0.703703703704
+                        ],
+                        "scope": "motion",
+                        "present": "zoom"
+                      },
+                      {
+                        "id": "submit-button",
+                        "label": "登录提交按钮",
+                        "desc": "点击提交登录，等待跳转",
+                        "rect": [
+                          0.666666666667,
+                          0.518518518519,
+                          0.8125,
+                          0.592592592593
+                        ],
+                        "scope": "motion",
+                        "present": "zoom"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "index": 3,
+                "title": "在重置对话框中提交请求",
+                "description": "点击“忘记密码”后弹出重置对话框，在对话框中填入绑定邮箱并点击“提交”，页面提示重置邮件已发送。",
+                "uiAction": true,
+                "boxReveal": "sequence",
+                "shots": [
+                  {
+                    "file": "reset-dialog.png",
+                    "nativeW": 1280,
+                    "nativeH": 800,
+                    "regions": [
+                      {
+                        "id": "reset-submit",
+                        "label": "重置提交按钮",
+                        "desc": "填入绑定邮箱后点击提交",
+                        "rect": [
+                          0.15625,
+                          0.65,
+                          0.5625,
+                          0.875
+                        ],
+                        "scope": "both",
+                        "present": "zoom"
+                      }
+                    ]
+                  },
+                  {
+                    "file": "reset-sent.png",
+                    "nativeW": 1280,
+                    "nativeH": 800,
+                    "regions": [
+                      {
+                        "id": "reset-sent-tip",
+                        "label": "重置邮件提示",
+                        "desc": "页面提示重置邮件已发送",
+                        "rect": [
+                          0.3125,
+                          0.375,
+                          0.6875,
+                          0.525
+                        ],
+                        "scope": "motion",
+                        "present": "fade"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "layout": {
+              "big": {
+                "shot": "login-page.png",
+                "x": 5.0,
+                "y": 2.22,
+                "w": 4.6,
+                "h": 2.5875,
+                "scale": 0.23
+              },
+              "small": {
+                "shot": "reset-dialog.png",
+                "x": 10.9,
+                "y": 2.0,
+                "w": 2.0,
+                "h": 1.25,
+                "scale": 0.15
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "order_fulfill",
+      "title": "订单发货业务全景",
+      "description": "展示已创建订单如何经过仓配环节完成发货并回写状态。",
+      "remark": "发货时效指标由 BI 线另行统计。",
+      "overview": {
+        "sourceType": "description",
+        "description": "仓库节点接收订单队列，按批次拣货发货，状态回写到订单中心。",
+        "links": [
+          {
+            "component": "仓库拣货台",
+            "targetProcess": "ship_order"
+          }
+        ]
+      },
+      "processes": []
+    }
+  ]
+}

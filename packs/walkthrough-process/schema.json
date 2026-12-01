@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Walkthrough Process Record (flat)",
+  "description": "One walkthrough record: identity keys (course/chapter/name pointing into the plan tree), a title display cache, the shotId of this process's demo (omitted for UI-less processes), and the walk-produced record — expected results, issues, faqs, assumptions, test data, remark. Titles, descriptions, roles and hints live in the plan; the demo lives in the shot artifact; nothing is duplicated here.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "docType",
+    "language",
+    "course",
+    "chapter",
+    "name",
+    "title",
+    "record"
+  ],
+  "properties": {
+    "docType": {
+      "const": "walkthrough-process"
+    },
+    "language": {
+      "type": "string",
+      "description": "Artifact language, e.g. zh-CN"
+    },
+    "course": {
+      "type": "string",
+      "description": "Course id the process belongs to (equals the plan's course.name)"
+    },
+    "chapter": {
+      "type": "string",
+      "description": "Chapter id the process belongs to (equals the owning plan chapter's name)"
+    },
+    "name": {
+      "type": "string",
+      "description": "Process identity: equals the addressed plan process's name (chapters[].processes[].name)"
+    },
+    "title": {
+      "type": "string",
+      "description": "Display cache of the process title; must equal the plan's process title (rule process/plan-ref)"
+    },
+    "shot": {
+      "type": "string",
+      "description": "shotId of the demo shot-compose artifact for this process (rule process/shot-ref); omitted when the plan marks the process hasUi:false"
+    },
+    "record": {
+      "type": "object",
+      "description": "What the walk produced",
+      "additionalProperties": true,
+      "required": ["expectedResults"],
+      "properties": {
+        "expectedResults": {
+          "type": "array",
+          "description": "Expected outcomes checked during the walkthrough, with the actual result and its review status",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["description", "actual", "status"],
+            "properties": {
+              "description": { "type": "string", "description": "Expected outcome description" },
+              "actual": { "type": "string", "description": "What actually happened (evidence refs allowed)" },
+              "status": {
+                "enum": ["符合预期", "未执行", "待核实", "发现问题"],
+                "description": "Review status"
+              }
+            }
+          }
+        },
+        "issues": {
+          "type": "array",
+          "description": "Issues found during the walkthrough",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["title", "description", "severity"],
+            "properties": {
+              "title": { "type": "string", "description": "Issue headline" },
+              "description": { "type": "string", "description": "Phenomenon, steps to reproduce, and impact" },
+              "severity": {
+                "enum": ["error", "warning", "advice"],
+                "description": "级别：error（阻断/错误）、warning（需核实）、advice（建议）；渲染为红/黄/蓝徽标"
+              },
+              "status": { "type": "string", "description": "处理状态，如 open / fixed" },
+              "suggestion": { "type": "string", "description": "修复或临时补救建议" }
+            }
+          }
+        },
+        "faqs": {
+          "type": "array",
+          "description": "Q&A pairs surfaced with this process",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["question", "answer"],
+            "properties": {
+              "question": { "type": "string", "description": "Question" },
+              "answer": { "type": "string", "description": "Answer" }
+            }
+          }
+        },
+        "remark": { "type": "string", "description": "Process footnote shown in the document" },
+        "assumptions": {
+          "type": "array",
+          "description": "Assumptions the walkthrough relied on",
+          "items": { "type": "string" }
+        },
+        "testData": {
+          "type": "array",
+          "description": "Test data used during the walkthrough (accounts excluded — reference them, never write passwords)",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

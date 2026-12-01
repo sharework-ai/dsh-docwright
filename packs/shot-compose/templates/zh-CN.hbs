@@ -1,0 +1,45 @@
+# 操作演示步骤编排：{{operation}}
+
+{{#if shotId}}
+演示标识：`{{shotId}}`
+{{/if}}
+
+## 操作步骤
+
+|序号|步骤|操作说明|
+|---|---|---|
+{{#each steps}}
+|{{index}}|{{title}}|{{description}}|
+{{/each}}
+
+## 截图与关键区域
+
+区域的 rect 为**归一化比例**（[left, top, right, bottom]，相对截图宽高取 0 到 1）；scope：static=仅静态排版，motion=仅动效与播放器，both=两者；present：fade=淡入，zoom=放大聚焦。红框、数字圆的位置和放大取景都由渲染端从区域推导：框画在 rect 上，圆放在 rect 外侧留间隙，zoom 以 camera（缺省为 rect 外扩 12%）取景。
+
+{{#each steps}}
+### 步骤 {{index}}：{{title}}
+
+{{#each shots}}
+#### {{file}}（{{nativeW}} × {{nativeH}} 像素）
+
+区域：
+
+|id|短名|说明|rect (l, t, r, b)|scope|present|
+|---|---|---|---|---|---|
+{{#each regions}}
+|{{id}}|{{label}}|{{desc}}|({{rect.[0]}}, {{rect.[1]}}, {{rect.[2]}}, {{rect.[3]}})|{{scope}}|{{present}}|
+{{/each}}
+{{/each}}
+{{/each}}
+
+## 静态排版
+
+页面绝对英寸；大屏 {{layout.big.shot}} 落位 ({{layout.big.x}}, {{layout.big.y}}) 大小 {{layout.big.w}} × {{layout.big.h}}（scale {{layout.big.scale}}）。
+
+{{#if layout.small}}
+小屏 {{layout.small.shot}} 叠放在 ({{layout.small.x}}, {{layout.small.y}}) 大小 {{layout.small.w}} × {{layout.small.h}}（scale {{layout.small.scale}}）。
+{{/if}}
+
+## 演示形态
+
+生效参数 outputStyle 决定演示形态（默认 interactive 交互式播放器）；静态排版图始终产出，动效仅在 motion/both 时产出。动效节奏（图片切换 {{transitionMs}}ms、红框淡入 {{fadeInMs}}ms、聚焦缩放 {{imageZoomMs}}ms 等）由生效参数推导；播放器的停留节奏由 playerFullMs / playerFocusMs / playerStepMs 参数给出。

@@ -1,0 +1,293 @@
+{
+  "name": "shot-compose",
+  "version": "0.5.0",
+  "description": {
+    "zh": "操作演示编排（交互 v5）：给定操作描述与截图，把操作分解成步骤；每步携带按播放顺序排列的截图，截图上以区域（regions）标注要点——归一化矩形加短名与说明，红框、数字圆与放大取景均由渲染端从区域推导；顶层 layout 承载静态排版（页面绝对英寸），静态排版图始终产出；outputStyle 决定演示形态（默认交互式播放器，可选自动播放动效或两者）。shotId 供走查记录引用。",
+    "en": "Shot compose (interactive v5): given an operation description and screenshots, decompose the operation into steps; each step carries ordered shots annotated with regions — normalized rects with a label and description, from which renderers derive red boxes, numbered circles and zoom framings. The top-level layout carries the static big/small placement (page-absolute inches); the static layout image is always produced; outputStyle picks the demo form (interactive HTML player by default, autoplay motion SVG, or both). shotId identifies the demo for walkthrough-process references."
+  },
+  "consumes": [],
+  "languages": [
+    "zh-CN"
+  ],
+  "params": {
+    "topicNoPattern": {
+      "type": "string",
+      "default": "^([A-Za-z][A-Za-z0-9]*[-_ ]?[0-9]+)",
+      "required": true,
+      "confirm": false,
+      "description": {
+        "zh": "从话题名提取操作编号的正则（首个捕获组，否则整体匹配），如话题 'OP-07 登录工单系统' → OP-07；产物命名为 <artifactPrefix>-<topicNo>。",
+        "en": "Regex (first capture group, else whole match) extracting the operation number from the topic name, e.g. topic 'OP-07 login flow' → OP-07; artifacts are named <artifactPrefix>-<topicNo>."
+      }
+    },
+    "topicNo": {
+      "type": "string",
+      "description": {
+        "zh": "由引擎派生：用 topicNoPattern 从话题名提取的操作编号；产物命名为 <artifactPrefix>-<topicNo>。",
+        "en": "Derived by the engine: operation number extracted from the topic name via topicNoPattern; artifacts are named <artifactPrefix>-<topicNo>."
+      }
+    },
+    "canvasX": {
+      "type": "number",
+      "default": 4.52,
+      "confirm": true,
+      "description": {
+        "zh": "画布左上角 x（页面绝对英寸）：文档 canvas.x 必须等于它（rule shot/canvas-echo）；默认值对应演示模板图片区域。",
+        "en": "Canvas top-left x (page-absolute inches): the artifact canvas.x must equal it (rule shot/canvas-echo); default matches the demo template's image region."
+      }
+    },
+    "canvasY": {
+      "type": "number",
+      "default": 1.93,
+      "confirm": true,
+      "description": {
+        "zh": "画布左上角 y（页面绝对英寸）：文档 canvas.y 必须等于它（rule shot/canvas-echo）。",
+        "en": "Canvas top-left y (page-absolute inches): the artifact canvas.y must equal it (rule shot/canvas-echo)."
+      }
+    },
+    "canvasW": {
+      "type": "number",
+      "default": 8.57,
+      "min": 1,
+      "confirm": true,
+      "description": {
+        "zh": "画布宽（英寸）：所有图片、红框、数字圆不得越出画布（rules shot/geom-*）。",
+        "en": "Canvas width (inches): every image, box and circle must stay inside it (rules shot/geom-*)."
+      }
+    },
+    "canvasH": {
+      "type": "number",
+      "default": 4.49,
+      "min": 1,
+      "confirm": true,
+      "description": {
+        "zh": "画布高（英寸）：所有图片、红框、数字圆不得越出画布（rules shot/geom-*）。",
+        "en": "Canvas height (inches): every image, box and circle must stay inside it (rules shot/geom-*)."
+      }
+    },
+    "maxSteps": {
+      "type": "number",
+      "default": 5,
+      "min": 1,
+      "max": 5,
+      "description": {
+        "zh": "操作步骤数上限（rule shot/count-limit）：一次操作分解不超过该步数。",
+        "en": "Upper bound on step count (rule shot/count-limit): one operation decomposes into no more steps than this."
+      }
+    },
+    "transitionMs": {
+      "type": "number",
+      "confirm": true,
+      "description": {
+        "zh": "图片切换（抽动）时长毫秒：动效里旧图抽走、新图抽入的可见时长。",
+        "en": "Slide transition duration in ms: the old shot slides out while the next slides in."
+      },
+      "default": 750,
+      "min": 100,
+      "max": 3000
+    },
+    "fadeInMs": {
+      "type": "number",
+      "confirm": true,
+      "description": {
+        "zh": "红框淡入时长毫秒。",
+        "en": "Box fade-in duration in ms."
+      },
+      "default": 750,
+      "min": 100,
+      "max": 3000
+    },
+    "fadeOutMs": {
+      "type": "number",
+      "confirm": true,
+      "description": {
+        "zh": "红框/图片淡出时长毫秒：淡出与切换/退出同时进行。",
+        "en": "Box/image fade-out duration in ms."
+      },
+      "default": 250,
+      "min": 100,
+      "max": 3000
+    },
+    "boxMoveMs": {
+      "type": "number",
+      "confirm": true,
+      "description": {
+        "zh": "红框焦点转移时长毫秒：连续红框之间一边移动一边缩放到下一个框。",
+        "en": "Box focus-transfer duration in ms: move+scale to the next box in one motion."
+      },
+      "default": 750,
+      "min": 100,
+      "max": 3000
+    },
+    "imageMoveMs": {
+      "type": "number",
+      "confirm": true,
+      "description": {
+        "zh": "图片平移时长毫秒：zoom 聚焦前把锚点移出核心区域的平移。",
+        "en": "Image pan duration in ms for zoom focus anchor moves."
+      },
+      "default": 750,
+      "min": 100,
+      "max": 3000
+    },
+    "imageZoomMs": {
+      "type": "number",
+      "confirm": true,
+      "description": {
+        "zh": "图片缩放时长毫秒：zoom 聚焦的定点放大。",
+        "en": "Image zoom duration in ms for zoom focus."
+      },
+      "default": 750,
+      "min": 100,
+      "max": 3000
+    },
+    "transitionStyle": {
+      "type": "string",
+      "default": "slideRight",
+      "enum": [
+        "slideRight"
+      ],
+      "confirm": false,
+      "description": {
+        "zh": "图片切换风格枚举：当前只实现 slideRight（旧图从左到右抽走，新图自左滑入）。",
+        "en": "Transition style enum: only slideRight is implemented (old shot slides out to the right)."
+      }
+    },
+    "minShotMs": {
+      "type": "number",
+      "default": 4000,
+      "min": 1000,
+      "max": 15000,
+      "confirm": true,
+      "description": {
+        "zh": "每张截图最少滞留时长（毫秒）：含该图全部红框动画的播放时间，不足则延长到它。",
+        "en": "Minimum dwell per shot in ms, covering all its box animations; shorter timelines are padded to it."
+      }
+    },
+    "boxGapMs": {
+      "type": "number",
+      "default": 500,
+      "min": 0,
+      "max": 5000,
+      "confirm": true,
+      "description": {
+        "zh": "红框动效间隔（毫秒）：一个红框动效播完后到下一个红框动效开始的停顿。",
+        "en": "Gap in ms between consecutive box effects."
+      }
+    },
+    "zoomHoldMs": {
+      "type": "number",
+      "default": 1500,
+      "min": 500,
+      "max": 10000,
+      "confirm": true,
+      "description": {
+        "zh": "缩放停留时长（毫秒）：红框导致图片平移/缩放后，至少停留这么久才恢复原位。",
+        "en": "Zoom hold in ms: after a box pans/zooms the image, keep the zoomed framing at least this long before restoring."
+      }
+    },
+    "showCaptions": {
+      "type": "boolean",
+      "default": true,
+      "confirm": true,
+      "description": {
+        "zh": "动效渲染是否显示底部字幕条（步骤标题与红框说明）。",
+        "en": "Whether motion renders show the bottom caption/subtitle bar."
+      }
+    },
+    "captionMinMs": {
+      "type": "number",
+      "default": 2000,
+      "min": 500,
+      "max": 10000,
+      "confirm": true,
+      "description": {
+        "zh": "每条字幕最少停留时长（毫秒）：含并行的其他动效渲染时间，不足则延长。",
+        "en": "Minimum dwell per caption in ms, including parallel animation time; shorter captions are padded."
+      }
+    },
+    "outputStyle": {
+      "type": "string",
+      "default": "interactive",
+      "enum": [
+        "motion",
+        "interactive",
+        "both"
+      ],
+      "confirm": false,
+      "description": {
+        "zh": "演示形态：interactive 出交互式播放器（默认）；motion 出自动播放动效 SVG；both 两者都出。静态排版图不受影响，始终产出。",
+        "en": "Demo form: interactive exports the HTML player (default); motion exports the autoplay SMIL SVG; both exports both. The static layout image is always produced regardless."
+      }
+    },
+    "maxRegionsStaticPerShot": {
+      "type": "number",
+      "default": 2,
+      "min": 1,
+      "max": 8,
+      "confirm": false,
+      "description": {
+        "zh": "静态排版每张截图最多画的区域数（scope=static/both 计入）。",
+        "en": "Max regions drawn per shot in the static layout (scope=static/both count)."
+      }
+    },
+    "maxRegionsMotionPerShot": {
+      "type": "number",
+      "default": 5,
+      "min": 1,
+      "max": 10,
+      "confirm": false,
+      "description": {
+        "zh": "动效与播放器每张截图最多的区域数。",
+        "en": "Max regions per shot in motion playback and the interactive player."
+      }
+    },
+    "maxZoom": {
+      "type": "number",
+      "default": 4,
+      "min": 1,
+      "max": 10,
+      "confirm": true,
+      "description": {
+        "zh": "播放器交互放大的最大倍数（相对完整页面适配），避免小控件放大后糊成一片。",
+        "en": "Max zoom factor of the interactive player (relative to the fullpage fit)."
+      }
+    },
+    "playerFullMs": {
+      "type": "number",
+      "default": 1200,
+      "min": 200,
+      "max": 10000,
+      "confirm": true,
+      "description": {
+        "zh": "播放器自动播放时完整页面的停留时长（毫秒）。",
+        "en": "Fullpage dwell in ms during player autoplay."
+      }
+    },
+    "playerFocusMs": {
+      "type": "number",
+      "default": 2600,
+      "min": 500,
+      "max": 20000,
+      "confirm": true,
+      "description": {
+        "zh": "播放器自动播放时放大到字段后的停留时长（毫秒）。",
+        "en": "Focused dwell in ms during player autoplay."
+      }
+    },
+    "playerStepMs": {
+      "type": "number",
+      "default": 600,
+      "min": 0,
+      "max": 10000,
+      "confirm": true,
+      "description": {
+        "zh": "播放全部时两步之间的停顿（毫秒）。",
+        "en": "Pause in ms between steps during play-all."
+      }
+    }
+  },
+  "requiresTopic": true,
+  "artifactPrefix": "SHOT",
+  "materialsRoot": "input"
+}

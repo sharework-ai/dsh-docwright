@@ -1,0 +1,35 @@
+[
+  {
+    "id": "shot/title-min-length",
+    "severity": "warning",
+    "given": "$.steps[*]",
+    "field": "title",
+    "kind": "minLength",
+    "min": 4,
+    "suggestion": "步骤标题太短：写成具体的业务对象加动作（如“在组织树中选中派单机构”），不要只写“点击”。"
+  },
+  {
+    "id": "shot/desc-min-length",
+    "severity": "error",
+    "given": "$.steps[*]",
+    "field": "description",
+    "kind": "minLength",
+    "min": 15,
+    "suggestion": "步骤描述太短：写清操作者在这一步做什么、看到什么结果（点了哪个按钮、页面有什么变化），使读者能照着做。"
+  },
+  {
+    "id": "shot/title-placeholder-forbidden",
+    "severity": "error",
+    "given": "$.steps[*]",
+    "field": "title",
+    "kind": "forbiddenKeywords",
+    "keywords": [
+      "待定",
+      "TBD",
+      "等等",
+      "略",
+      "TODO"
+    ],
+    "suggestion": "步骤标题含占位词（待定/TBD/等等/略/TODO）：按实际操作过程补全为确定的具体标题。"
+  }
+]

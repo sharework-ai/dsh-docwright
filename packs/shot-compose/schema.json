@@ -1,0 +1,212 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Operation Demo Steps Document (interactive v5)",
+  "description": "One operation decomposed into numbered steps; each step carries ordered screenshots (shots) with regions (normalized rects, label + desc). Coordinates are normalized to the shot (0..1), so changing screenshot resolution never invalidates the data. Static layout (big/small placement in page-absolute inches) is always present; motion and the interactive player are derived from this structure by the exporters. shotId identifies the demo for walkthrough-process references.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "docType",
+    "language",
+    "operation",
+    "canvas",
+    "steps",
+    "layout"
+  ],
+  "properties": {
+    "docType": {
+      "const": "shot-compose"
+    },
+    "language": {
+      "type": "string",
+      "description": "Artifact language, e.g. zh-CN"
+    },
+    "shotId": {
+      "type": "string",
+      "description": "Demo identity for cross-artifact references (walkthrough-process.shot), usually the topic number (e.g. OP-04). Optional when the demo is used standalone; required when referenced by a walkthrough record.",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "operation": {
+      "type": "string",
+      "description": "Operation name plus a one-sentence description of what the operation accomplishes"
+    },
+    "canvas": {
+      "type": "object",
+      "description": "Static layout canvas as page-absolute inches; must echo the effective canvasX/canvasY/canvasW/canvasH params (rule shot/canvas-echo)",
+      "additionalProperties": false,
+      "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number" },
+        "h": { "type": "number" }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "description": "Ordered operation steps; count bounded by the maxSteps param (rule shot/count-limit)",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["index", "title", "description", "shots"],
+        "properties": {
+          "index": {
+            "type": "number",
+            "description": "1-based step ordinal; must equal the position in steps[] (rule shot/index-contiguous)"
+          },
+          "title": {
+            "type": "string",
+            "description": "Short step title in concrete object-plus-action wording; shown in the step bar, player left panel and motion subtitles"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the operator does in this step and what they should see; minimum length enforced by rule shot/desc-min-length"
+          },
+          "uiAction": {
+            "type": "boolean",
+            "description": "Whether this step performs an on-screen interaction"
+          },
+          "subtitle": {
+            "type": "string",
+            "description": "Optional motion subtitle; falls back to title when omitted"
+          },
+          "motion": {
+            "type": "object",
+            "description": "Per-step overrides of the motion params; animation durations 100-3000, zoomHoldMs 500-10000, minShotMs 1000-15000, boxGapMs 0-5000, captionMinMs 500-10000, captions boolean (rule shot/motion-speed-range)",
+            "additionalProperties": false,
+            "properties": {
+              "transitionMs": { "type": "integer", "minimum": 100, "maximum": 3000 },
+              "fadeInMs": { "type": "integer", "minimum": 100, "maximum": 3000 },
+              "fadeOutMs": { "type": "integer", "minimum": 100, "maximum": 3000 },
+              "boxMoveMs": { "type": "integer", "minimum": 100, "maximum": 3000 },
+              "imageMoveMs": { "type": "integer", "minimum": 100, "maximum": 3000 },
+              "imageZoomMs": { "type": "integer", "minimum": 100, "maximum": 3000 },
+              "minShotMs": { "type": "integer", "minimum": 1000, "maximum": 15000, "description": "Minimum dwell of this step's shots in ms (rule shot/motion-speed-range); covers all box animations" },
+              "boxGapMs": { "type": "integer", "minimum": 0, "maximum": 5000, "description": "Gap between consecutive box effects in ms (rule shot/motion-speed-range)" },
+              "zoomHoldMs": { "type": "integer", "minimum": 500, "maximum": 10000, "description": "Minimum hold of the zoomed framing after pan/zoom before restore (rule shot/motion-speed-range)" },
+              "captions": { "type": "boolean", "description": "Show the caption/subtitle bars for this step (rule shot/motion-captions-type)" },
+              "captionMinMs": { "type": "integer", "minimum": 500, "maximum": 10000, "description": "Minimum dwell per caption bar in ms (rule shot/motion-speed-range)" }
+            }
+          },
+          "shots": {
+            "type": "array",
+            "description": "Screenshots of this step in playback order",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["file", "nativeW", "nativeH", "regions"],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "description": "Screenshot file name; kebab-case enforced by rule shot/file-kebab, e.g. login-page.png"
+                },
+                "nativeW": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Native pixel width of the screenshot"
+                },
+                "nativeH": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Native pixel height of the screenshot"
+                },
+                "regions": {
+                  "type": "array",
+                  "description": "Key regions on this shot. Rects are normalized to the shot ([left, top, right, bottom], each 0..1) so they survive resolution changes. Renderers derive red boxes, numbered circles and zoom targets from these.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["id", "label", "desc", "rect"],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Stable region id, unique across the document (rule shot/region-id-unique)"
+                      },
+                      "label": {
+                        "type": "string",
+                        "description": "Short name shown in the numbered circle tooltip and field list; at most 16 chars (rule shot/region-label-length)"
+                      },
+                      "desc": {
+                        "type": "string",
+                        "description": "Full explanation shown as the motion caption and the player field description; at least 8 chars (rule shot/region-desc-min-length)"
+                      },
+                      "rect": {
+                        "description": "Normalized rect [left, top, right, bottom], each value 0..1, left<right, top<bottom (rule shot/region-rect-bounds)",
+                        "type": "array",
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "items": { "type": "number" }
+                      },
+                      "present": {
+                        "enum": ["fade", "zoom"],
+                        "description": "Motion presentation: fade = fade in in place; zoom = fade in while the image pans/zooms to frame it. Default fade."
+                      },
+                      "scope": {
+                        "enum": ["static", "motion", "both"],
+                        "description": "static = drawn in the static layout only; motion = motion playback + player only; both = both (default both)"
+                      },
+                      "camera": {
+                        "type": "array",
+                        "description": "Optional zoom framing rect (normalized, same form as rect); must fully contain rect (rule shot/region-camera-contains). Default: rect grown 12% per side.",
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "items": { "type": "number" }
+                      },
+                      "pin": {
+                        "description": "Numbered-circle position override [x, y] normalized, or false to suppress the circle. Default: the renderer picks a spot outside the rect (left, top, right, bottom priority) keeping the circle fully inside the visible image.",
+                        "oneOf": [
+                          {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "items": { "type": "number" }
+                          },
+                          { "type": "boolean" }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "description": "Static layout: exactly one big shot plus at most one small overlay shot, placed on the canvas in page-absolute inches (rules shot/layout-required, shot/geom-layout-in-canvas)",
+      "additionalProperties": false,
+      "required": ["big"],
+      "properties": {
+        "big": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shot", "x", "y", "w", "h", "scale"],
+          "properties": {
+            "shot": { "type": "string", "description": "File name of an existing steps[].shots[].file" },
+            "x": { "type": "number", "description": "Top-left x, page-absolute inches" },
+            "y": { "type": "number", "description": "Top-left y, page-absolute inches" },
+            "w": { "type": "number", "description": "Width on the canvas in inches (native px x scale / 96)" },
+            "h": { "type": "number", "description": "Height on the canvas in inches" },
+            "scale": { "type": "number", "exclusiveMinimum": 0, "description": "Scale at 96 DPI (canvas inches = native px x scale / 96)" }
+          }
+        },
+        "small": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shot", "x", "y", "w", "h", "scale"],
+          "properties": {
+            "shot": { "type": "string", "description": "File name of an existing steps[].shots[].file" },
+            "x": { "type": "number", "description": "Top-left x, page-absolute inches" },
+            "y": { "type": "number", "description": "Top-left y, page-absolute inches" },
+            "w": { "type": "number", "description": "Width on the canvas in inches" },
+            "h": { "type": "number", "description": "Height on the canvas in inches" },
+            "scale": { "type": "number", "exclusiveMinimum": 0, "description": "Scale at 96 DPI" }
+          }
+        }
+      }
+    }
+  }
+}
