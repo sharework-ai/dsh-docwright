@@ -183,13 +183,37 @@ user's signature before any file is written. Two checkpoints:
   (fields, enums, patterns), the **naming triple** (`artifactPrefix` +
   the `topicNoPattern` convention + the `topicNo` declaration — all three
   or none), the param table (with confirm/required/extractable flags),
-  `consumes` edges, languages, and `scope`/`requiresTopic`. Wait for the
-  user's approval, then write the assets.
+  `consumes` edges, languages, and `scope`/`requiresTopic`. The SAME gate
+  settles the **output format triple** — the document is what the user
+  actually reads, so ask explicitly, never assume:
+  1. **Data source** — which stage's artifact JSON renders into the
+     document (for a doc pack: the consumed upstream type(s) and the
+     fields the template reads; state them as field paths).
+  2. **Genre and medium** — what kind of document this is (spec, report,
+     walkthrough record, …) and the final medium: the pack renders
+     markdown; if the user wants docx/pptx/html, say how that happens
+     downstream (conversion step outside the pack) so it is a plan, not
+     a surprise.
+  3. **Sample template** — ASK the user for one: an example document or
+     template from their past work ("有没有一份你想要的样例/模板？").
+     A provided sample becomes the section structure source of truth for
+     the Handlebars template (Stage 7 maps it onto the schema fields);
+     without one, propose a section sketch in this gate and get it
+     approved.
+  Wait for the user's approval, then write the assets.
+- **Gate 3 — output preview (end of Stage 7, before Stage 8 acceptance)**:
+  render the golden sample through the REAL template and show the user
+  the markdown — "every generated document will look like this". Edit the
+  template and re-preview until approved. A green rule check says nothing
+  about whether the document READS well; this gate is the only place the
+  user sees the shape before generation starts.
 
-If the user asks for speed ("直接做", "一次到位", "别问我"), batch the two
-gates into ONE combined table shown before writing files, and summarize the
+If the user asks for speed ("直接做", "一次到位", "别问我"), batch Gates 1
+and 2 into ONE combined table shown before writing files, and summarize the
 accepted contract in the final report — but never write pack files with no
-presented contract at all.
+presented contract at all. Gate 3 cannot be batched away: the preview shows
+RENDERED output and only exists once the template does — for speed runs,
+present it as the single remaining sign-off before acceptance.
 
 ### Stage 0 — Know the domain
 
@@ -459,7 +483,14 @@ everything rules check. Bilingual packs: keep structure identical across
 languages; only wording differs.
 
 Template (Handlebars): renders the artifact for humans; follow the schema's
-shape; no validation semantics.
+shape; no validation semantics. The section structure comes from the user's
+answer at Gate 2: when a sample template was provided, map its sections onto
+the schema fields and mirror THAT structure (the user's sample is the shape
+of record); otherwise follow the section sketch approved in the gate. Close
+the stage with **Gate 3**: render the golden sample through this template
+(standalone skill: `template --pack <name>`; repo lane: any small script
+compiling `templates/<lang>.hbs` over `samples/golden.json`) and show the
+user the markdown; edit and re-preview until they approve it.
 
 ### Stage 8 — Verify (the ladder, cheap to expensive)
 
@@ -587,6 +618,9 @@ publishing the pack AND bumping the suite through review.
 - [ ] `pack:check` green on the pack directory (all languages)
 - [ ] Every rule family has a mutation that is caught (repo lane: in the test suite)
 - [ ] Prompt hard constraints mirror the rule set; slots present
+- [ ] Gate 3 passed: golden sample rendered through the template and the
+      output shape approved by the user (data source, genre, and sample
+      template settled at Gate 2)
 - [ ] Params walk complete (no dead defaults; invariants hold — the loader verifies)
 - [ ] required-no-default params covered by `golden.params.json` if rules read them
 - [ ] Real-model e2e observed: gate → converge → green receipt (+ reuse + chain status for chained packs)
