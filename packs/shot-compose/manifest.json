@@ -2,8 +2,8 @@
   "name": "shot-compose",
   "version": "0.5.0",
   "description": {
-    "zh": "操作演示编排（交互 v5）：给定操作描述与截图，把操作分解成步骤；每步携带按播放顺序排列的截图，截图上以区域（regions）标注要点——归一化矩形加短名与说明，红框、数字圆与放大取景均由渲染端从区域推导；顶层 layout 承载静态排版（页面绝对英寸），静态排版图始终产出；outputStyle 决定演示形态（默认交互式播放器，可选自动播放动效或两者）。shotId 供走查记录引用。",
-    "en": "Shot compose (interactive v5): given an operation description and screenshots, decompose the operation into steps; each step carries ordered shots annotated with regions — normalized rects with a label and description, from which renderers derive red boxes, numbered circles and zoom framings. The top-level layout carries the static big/small placement (page-absolute inches); the static layout image is always produced; outputStyle picks the demo form (interactive HTML player by default, autoplay motion SVG, or both). shotId identifies the demo for walkthrough-process references."
+    "zh": "操作演示编排（交互 v5）：给定操作描述与截图，把操作分解成步骤；每步携带按播放顺序排列的截图，截图上以区域（regions）标注要点——归一化矩形加短名与说明，红框、数字圆与放大取景均由渲染端从区域推导；顶层 layout 承载静态排版（页面绝对英寸），静态排版图始终产出；outputStyle 决定演示形态（默认交互式播放器，可选自动播放动效或两者）。shotId 供走查记录引用。导出器说明：SVG/PPTX/播放器 HTML 导出为零依赖 Node；录制管线与播放器截图可选依赖 playwright（见 env.json）。",
+    "en": "Shot compose (interactive v5): given an operation description and screenshots, decompose the operation into steps; each step carries ordered shots annotated with regions — normalized rects with a label and description, from which renderers derive red boxes, numbered circles and zoom framings. The top-level layout carries the static big/small placement (page-absolute inches); the static layout image is always produced; outputStyle picks the demo form (interactive HTML player by default, autoplay motion SVG, or both). shotId identifies the demo for walkthrough-process references. Exporters: SVG/PPTX/player-HTML export are zero-dependency Node; the recording pipeline and player screenshots optionally need playwright (see env.json)."
   },
   "consumes": [],
   "languages": [
