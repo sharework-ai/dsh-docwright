@@ -200,6 +200,9 @@ user's signature before any file is written. Two checkpoints:
      the Handlebars template (Stage 7 maps it onto the schema fields);
      without one, propose a section sketch in this gate and get it
      approved.
+  When the medium answer (item 2) implies tooling — a converter binary, an
+  asset dir, an API key — name those runtime requirements in the same gate
+  and carry them into the Stage 6 `env.json` declaration.
   Wait for the user's approval, then write the assets.
 - **Gate 3 — output preview (end of Stage 7, before Stage 8 acceptance)**:
   render the golden sample through the REAL template and show the user
@@ -469,6 +472,39 @@ requires `confirm`; never on fan-out addressing params) → `enum`/`min`/`max`.
 - Restraint: few params beat many; template-hardcoded "recommended values"
   must yield to params (the prompt says "per effective params").
 
+**Runtime environment requirements** (same stage — both are
+deployment-varying design): everything the pack's generation or DELIVERY
+path needs beyond Node itself gets sorted here and declared in an optional
+`env.json` in the pack directory. Typical triggers: the output medium needs
+a converter (docx → pandoc; images → an assets dir or tool), an external
+API needs a key (an env var), assets live at a site path. Declarative,
+engine-inert — the loader reads only known files, so `env.json` never
+affects pack loading or plugin compatibility:
+
+```json
+{
+  "description": "docx delivery converts the rendered markdown with pandoc",
+  "requires": [
+    { "name": "pandoc", "kind": "binary", "check": "pandoc --version",
+      "install": "https://pandoc.org/installing.html" },
+    { "name": "MYTOOL_HOME", "kind": "dir", "check": "~/tools/mytool",
+      "install": "download and unpack the assets there", "optional": true },
+    { "name": "TRANSLATE_API_KEY", "kind": "env",
+      "install": "export TRANSLATE_API_KEY=... (provider console)" }
+  ]
+}
+```
+
+Kinds: `binary` (`check` is a probe command, exit 0 = ok), `env` (`name` is
+the env var that must be set), `dir` (`check` is a path, `~` expanded).
+Mark genuinely optional entries with `"optional": true` — a failed required
+entry blocks generation in the host's environment check with the `install`
+hint shown to the user. Default is NO `env.json` (no special requirements);
+declare only what a fresh machine would actually miss, and keep `install`
+actionable (a command or URL, not prose). The standalone skill checks these
+with `doctor --pack <name>`; the final gate's e2e box below assumes a
+machine where every declared requirement passes.
+
 ### Stage 7 — Write the prompts and templates
 
 One prompt per language. Skeleton (see `packs/cosmic-plan/prompts/`):
@@ -558,7 +594,9 @@ user the markdown; edit and re-preview until they approve it.
   `tags`, `license`, `homepage`. The submission page locks whatever it
   reads from the archive, so write these before packing — a missing `author`
   or a `tags` entry outside the whitelist means hand-filling them on the
-  submit page.
+  submit page. A pack with an `env.json` mentions its runtime requirements
+  in the description's tail ("needs pandoc for docx delivery") so installers
+  know before downloading; the file itself rides the archive untouched.
 - Repository lane: feature branch, full gates (tests, coverage, typecheck,
   build), merge, README/manual section, changelog entry. packsDir lane: the
   health sheet from `pack:check` plus the real e2e observation log are the
@@ -621,6 +659,9 @@ publishing the pack AND bumping the suite through review.
 - [ ] Gate 3 passed: golden sample rendered through the template and the
       output shape approved by the user (data source, genre, and sample
       template settled at Gate 2)
+- [ ] Runtime environment sorted (Stage 6): declared requirements in
+      `env.json` all pass on the target machine (`doctor --pack <name>` in
+      the standalone skill); packs with no special needs ship no `env.json`
 - [ ] Params walk complete (no dead defaults; invariants hold — the loader verifies)
 - [ ] required-no-default params covered by `golden.params.json` if rules read them
 - [ ] Real-model e2e observed: gate → converge → green receipt (+ reuse + chain status for chained packs)
