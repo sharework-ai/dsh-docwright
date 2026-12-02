@@ -551,7 +551,12 @@ user the markdown; edit and re-preview until they approve it.
    and add it only on approval (ignore ONLY tmp — authored packs under
    `.docwright/packs/` are deliverables the user may want to commit).
    Delete the script afterwards; its
-   PASS/FAIL log is what the deliverable record keeps.
+   PASS/FAIL log is what the deliverable record keeps. The standalone-skill
+   lane needs no script at all: the skill CLI IS the engine — corrupt a copy
+   of the golden with whatever the environment offers (node -e, jq, python —
+   nothing is prescribed), run `check --pack <name> --artifact-path
+   <mutated.json>` with the same params/upstream as the golden run, and
+   assert the expected rule id appears in the receipt's failed rules.
    Mind two engine facts: function-rule issues carry the RULE's declared
    severity, and cross-artifact rules fail loud without upstream — mutate
    through the same entry point real validation uses.
