@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CodedError } from '../src/coded-error.ts'
 import { Config } from '../src/config.ts'
 import type { ConnectionLike, WebServerLike } from '../src/http.ts'
@@ -737,5 +737,107 @@ describe('pack identity and shadowed copies in the payload', () => {
     expect(payload.shadowedPacks).toEqual(shadowed)
     // The default (no records) keeps the key present but empty.
     expect(buildParamsPayload(packs, Config, { confirmPolicy: 'none' } as never).shadowedPacks).toEqual([])
+  })
+})
+
+describe('registerTools wiring: webServer wake fallback', () => {
+  /** Route-counting stand-in for the host webServer service. */
+  function fakeWebServer() {
+    return {
+      routes: [] as Array<{ kind: string; path: string }>,
+      register(route: { kind: string; path: string }) {
+        this.routes.push(route)
+        return () => {}
+      },
+    }
+  }
+
+  /**
+   * Tool-only host stand-in: `fireInject: false` models the lost wake-up
+   * (the inject child is created but its callback never runs); `effect`
+   * mirrors the host's synchronous effect execution.
+   */
+  function fakeCtx(opts: { webServer: WebServerLike | undefined; fireInject: boolean }) {
+    const captured: Array<(hostCtx: unknown) => void> = []
+    const hostCtx = { effect(fn: () => () => void) { fn() }, webServer: opts.webServer }
+    const ctx = {
+      tools: { register: () => {} },
+      inject(deps: string[], cb: (hostCtx: unknown) => void) {
+        if (deps.includes('webServer')) {
+          captured.push(cb)
+          if (opts.fireInject) cb(hostCtx)
+        }
+      },
+      get(name: string) {
+        if (name === 'webServer') return opts.webServer
+        if (name === 'configEditor') return { entries: () => [], edit: () => Promise.resolve() }
+        return undefined
+      },
+      effect(fn: () => (() => void) | void) { fn() },
+    }
+    return { ctx, captured, hostCtx }
+  }
+
+  it('mounts via the service-store poll when the inject child never fires, and a late wake does not double-register', async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const webServer = fakeWebServer()
+      const { registerTools } = await import('../src/index.ts')
+      const { ctx, captured, hostCtx } = fakeCtx({ webServer, fireInject: false })
+      await registerTools(ctx as never, { workspaceRoot: '/w' } as never, packsRoot)
+      // Within the grace window: the poll has seen the service but still
+      // trusts the inject child to wake.
+      await vi.advanceTimersByTimeAsync(2_000 * 4)
+      expect(warn).not.toHaveBeenCalled()
+      expect(webServer.routes).toHaveLength(0)
+      // Past the grace window: the rescue mounts the full route set.
+      await vi.advanceTimersByTimeAsync(2_000 * 7)
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('lost wake-up'))
+      expect(webServer.routes).toHaveLength(14)
+      // A late inject wake must not double-register against the host's
+      // duplicate-route check.
+      for (const cb of captured) cb(hostCtx)
+      expect(webServer.routes).toHaveLength(14)
+    } finally {
+      warn.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('stays out of the way when the inject child fires: no rescue mount, no warning', async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const webServer = fakeWebServer()
+      const { registerTools } = await import('../src/index.ts')
+      const { ctx } = fakeCtx({ webServer, fireInject: true })
+      await registerTools(ctx as never, { workspaceRoot: '/w' } as never, packsRoot)
+      expect(webServer.routes).toHaveLength(14)
+      await vi.advanceTimersByTimeAsync(2_000 * 70)
+      expect(warn).not.toHaveBeenCalled()
+      expect(webServer.routes).toHaveLength(14)
+    } finally {
+      warn.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('stays dormant on a host without a webServer: the poll caps out silently', async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const { registerTools } = await import('../src/index.ts')
+      const { ctx } = fakeCtx({ webServer: undefined, fireInject: false })
+      await registerTools(ctx as never, { workspaceRoot: '/w' } as never, packsRoot)
+      // Past the cap: no warning, nothing mounted, timer retired.
+      await vi.advanceTimersByTimeAsync(2_000 * 61)
+      expect(warn).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2_000 * 5)
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+      vi.useRealTimers()
+    }
   })
 })

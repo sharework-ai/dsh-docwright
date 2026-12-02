@@ -1,5 +1,6 @@
 allowBuilds:
   esbuild: true
+  '@parcel/watcher': true
 
 # Align every @deepseek-ai runtime library with the copies deepseek-harness
 # vendors (one instance per identity in the vitest process). Remove once dsh
