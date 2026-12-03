@@ -10,10 +10,8 @@
 // Usage: node render-html.mjs <artifact.json> [-o out.html] [--images-dir <dir>]
 // Output default: <artifactDir>/generate/<name>.html
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { dirname, resolve, join, relative } from 'node:path'
-import { spawnSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
 
 function argValue(name, fallback) {
   const i = process.argv.indexOf(name)
@@ -39,10 +37,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const arr = v => Array.isArray(v) ? v : []
 const EN = /^en/i.test(LANG)
 const T = EN ? {
-  toc: 'Contents', theme: 'Hue', huePine: 'Pine', hueIndigo: 'Indigo', hueUmber: 'Umber', hueChestnut: 'Chestnut', hueRouge: 'Rouge', toTop: 'Back to top', toggleToc: 'Contents',
+  toc: 'Contents', theme: 'Theme', hueIndigo: 'Indigo', huePine: 'Pine', hueUmber: 'Umber', hueChestnut: 'Chestnut', hueRouge: 'Rouge', toTop: 'Back to top', toggleToc: 'Contents',
   scope: 'Scope', overview: 'Overview', chapter: (i) => (i + 1) + '. ',
   chapterEyebrow: (i) => 'Chapter ' + (i + 1), excluded: 'Not in this release',
-  demoPrefix: 'Demo · ', staticFigure: 'Static layout figure', missing: 'Some screenshots are missing',
+  demoPrefix: 'Demo · ', missing: 'Some screenshots are missing',
   expected: 'Expected results', thExpected: 'Expected', thActual: 'Actual', thStatus: 'Status',
   issues: 'Issues', thTitle: 'Title', thSeverity: 'Severity', thDesc: 'Description',
   faq: 'FAQ', roles: 'Roles: ',
@@ -50,10 +48,10 @@ const T = EN ? {
   beat: (i) => 'Overview ' + (i + 1), testData: 'Test data: ', assumptions: 'Assumptions: ', remark: 'Remark: ',
   sev: { error: 'error', warning: 'needs check', advice: 'advice' },
 } : {
-  toc: '目录', theme: '色系', huePine: '墨绿', hueIndigo: '靛蓝', hueUmber: '黯', hueChestnut: '栗色', hueRouge: '胭脂', toTop: '回到顶部', toggleToc: '目录',
+  toc: '目录', theme: '主题', hueIndigo: '靛蓝', huePine: '墨绿', hueUmber: '黯', hueChestnut: '栗色', hueRouge: '胭脂', toTop: '回到顶部', toggleToc: '目录',
   scope: '走查范围', overview: '业务全景', chapter: (i) => (i + 1) + '. ',
   chapterEyebrow: (i) => '第 ' + (i + 1) + ' 章', excluded: '未纳入本次发布',
-  demoPrefix: '操作演示 · ', staticFigure: '静态排版图', missing: '部分截图缺失',
+  demoPrefix: '操作演示 · ', missing: '部分截图缺失',
   expected: '预期结果', thExpected: '预期', thActual: '实际', thStatus: '复核状态',
   issues: '问题记录', thTitle: '标题', thSeverity: '等级', thDesc: '说明',
   faq: '常见问答', roles: '角色：',
@@ -164,26 +162,6 @@ const tailHtml = tailPages.map((pg, i) => `<div id="tail-page-${i + 1}">${pg.con
 
 
 
-// --- static layout figure via shot-compose's own exporter ------------------
-
-const SHOT_EXPORTER = join(dirname(new URL(import.meta.url).pathname), '..', '..', 'shot-compose', 'exporters', 'export-svg.js')
-
-function staticSvg(demo) {
-  if (!demo || !existsSync(SHOT_EXPORTER)) return null
-  const dir = mkdtempSync(join(tmpdir(), 'walkdoc-'))
-  try {
-    const file = join(dir, 'demo.json')
-    writeFileSync(file, JSON.stringify(demo), 'utf8')
-    const r = spawnSync(process.execPath, [SHOT_EXPORTER, file, '--images-dir', imagesDir, '--static', '--out', join(dir, 'static.svg')], { encoding: 'utf8' })
-    const svg = join(dir, 'static.svg')
-    if (r.status === 0 && existsSync(svg)) return readFileSync(svg, 'utf8')
-    console.error(`[walkthrough-doc] static composition failed: ${(r.stderr || r.stdout || '').slice(0, 300)}`)
-    return null
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
-
 // --- interactive player payload from the demo ------------------------------
 
 function playerPayload(demo) {
@@ -231,7 +209,6 @@ const SEVERITY_LABEL = { error: '错误', warning: '需核实', advice: '建议'
 let playerSeq = 0
 
 function demoSection(demo, seq) {
-  const svg = staticSvg(demo)
   const missing = arr(demo?.steps).some(st => arr(st.shots).some(sh => !existsSync(join(imagesDir, sh?.file ?? ''))))
   const note = missing ? `<p class="sc-missing">${T.missing}（${esc(imagesDir)}）。</p>` : ''
   return `
@@ -247,7 +224,6 @@ function demoSection(demo, seq) {
   </div>
   <div data-sc="foot" class="proc-foot"></div>
   ${note}
-  ${svg ? `<details class="static-figure"><summary>${T.staticFigure}</summary><div class="static-svg-wrap">${svg}</div></details>` : ''}
   <script type="application/json" data-player-payload="${seq}">${JSON.stringify(playerPayload(demo)).replace(/</g, '\\u003c')}</script>`
 }
 
@@ -361,12 +337,12 @@ function ensureTextContrast(hex, bg, target = 4.5) {
 // mode's surface (bg for dark, panel for light) at render time and nudged in
 // HSL lightness until it clears CONTRAST_TARGET (WCAG 4.5:1).
 const PALETTES = [
-  { name: 'pine', marker: '200, 41, 9',
-    light: { ink: '#173e38', fg: '#173e38', bg: '#f7f7f0', panel: '#fffef8', soft: '#ecefe5', line: '#dce3db', muted: '#667971', accent: '#b76e3d', warn: '#a8681f', bad: '#b3362c', ok: '#1a7f4b', playerInk: '#173e38' },
-    dark:  { ink: '#9fc4ba', fg: '#dce8e2', bg: '#161d1b', panel: '#1e2826', soft: '#24312e', line: '#334541', muted: '#8fa8a0', accent: '#d99a5b', warn: '#d29a52', bad: '#d06055', ok: '#5cbf8a', playerInk: '#9fc4ba', marker: '217, 154, 91' } },
   { name: 'indigo', marker: '200, 41, 9',
     light: { ink: '#065279', fg: '#2b3a47', bg: '#f4f7f9', panel: '#fbfdfe', soft: '#e3edf2', line: '#cfdee5', muted: '#5a7583', accent: '#b76e3d', warn: '#a8681f', bad: '#b3362c', ok: '#1a7f4b', playerInk: '#065279' },
     dark:  { ink: '#9fd0e8', fg: '#d8e6ee', bg: '#121d24', panel: '#1a2830', soft: '#22333d', line: '#31454f', muted: '#8fa9b8', accent: '#d99a5b', warn: '#d29a52', bad: '#d06055', ok: '#5cbf8a', playerInk: '#9fd0e8', marker: '217, 154, 91' } },
+  { name: 'pine', marker: '200, 41, 9',
+    light: { ink: '#173e38', fg: '#173e38', bg: '#f7f7f0', panel: '#fffef8', soft: '#ecefe5', line: '#dce3db', muted: '#667971', accent: '#b76e3d', warn: '#a8681f', bad: '#b3362c', ok: '#1a7f4b', playerInk: '#173e38' },
+    dark:  { ink: '#9fc4ba', fg: '#dce8e2', bg: '#161d1b', panel: '#1e2826', soft: '#24312e', line: '#334541', muted: '#8fa8a0', accent: '#d99a5b', warn: '#d29a52', bad: '#d06055', ok: '#5cbf8a', playerInk: '#9fc4ba', marker: '217, 154, 91' } },
   { name: 'umber', marker: '200, 41, 9',
     light: { ink: '#41555d', fg: '#333f45', bg: '#f4f6f7', panel: '#fbfcfd', soft: '#e4eaec', line: '#d2dbde', muted: '#5e6f76', accent: '#b76e3d', warn: '#a8681f', bad: '#b3362c', ok: '#1a7f4b', playerInk: '#41555d' },
     dark:  { ink: '#a7bfca', fg: '#dce6ea', bg: '#141a1d', panel: '#1b2428', soft: '#232f34', line: '#34424a', muted: '#8fa2ab', accent: '#d99a5b', warn: '#d29a52', bad: '#d06055', ok: '#5cbf8a', playerInk: '#a7bfca', marker: '217, 154, 91' } },
@@ -375,7 +351,7 @@ const PALETTES = [
     dark:  { ink: '#d9a08f', fg: '#ecdcd6', bg: '#1e1512', panel: '#291c18', soft: '#332420', line: '#4a3630', muted: '#b09a92', accent: '#5ba58f', warn: '#d29a52', bad: '#d06055', ok: '#5cbf8a', playerInk: '#d9a08f', marker: '217, 154, 91' } },
   { name: 'rouge', marker: '200, 41, 9',
     light: { ink: '#9d2933', fg: '#4a2f33', bg: '#faf3f4', panel: '#fffafb', soft: '#f2e2e4', line: '#e2ccd0', muted: '#82595f', accent: '#2e6e5e', warn: '#a8681f', bad: '#b3362c', ok: '#1a7f4b', playerInk: '#9d2933' },
-    dark:  { ink: '#e2a0a8', fg: '#f0dde0', bg: '#1e1315', panel: '#2a1b1e', soft: '#352326', line: '#4b3136', muted: '#b18e94', accent: '#5ba58f', warn: '#d29a52', bad: '#d06055', ok: '#5cbf8a', playerInk: '#e2a0a8', marker: '217, 154, 91' } },
+    dark:  { ink: '#e2a0a8', fg: '#f0dde0', bg: '#1e1315', panel: '#2a1b1e', soft: '#352326', line: '#4b3136', muted: '#b18e94', accent: '#5ba58f', warn: '#d29a52', bad: '#d06055', ok: '#5cbf8a', playerInk: '#e2a0a8', marker: '217, 154, 91' } }
 ]
 const CONTRAST_TARGET = 4.5
 
@@ -395,7 +371,7 @@ function varsCss(v) {
   return '--ink:' + v.ink + '; --fg:' + v.fg + '; --bg:' + v.bg + '; --panel:' + v.panel + '; --soft:' + v.soft + '; --line:' + v.line + '; --muted:' + v.muted + '; --accent:' + v.accent + '; --warn:' + v.warn + '; --bad:' + v.bad + '; --ok:' + v.ok + '; --player-ink:' + v.playerInk + '; --player-marker-rgb:' + v.marker + ';'
 }
 function paletteCss() {
-  const blocks = [':root, :root[data-theme="pine"] { ' + varsCss(paletteVars(PALETTES[0], 'light')) + ' }']
+  const blocks = [':root, :root[data-theme="' + PALETTES[0].name + '"] { ' + varsCss(paletteVars(PALETTES[0], 'light')) + ' }']
   PALETTES.forEach((p) => {
     blocks.push(':root[data-theme="' + p.name + '"] { ' + varsCss(paletteVars(p, 'light')) + ' }')
     blocks.push('@media (prefers-color-scheme: dark) { :root[data-theme="' + p.name + '"] { ' + varsCss(paletteVars(p, 'dark')) + ' } }')
@@ -505,10 +481,6 @@ th { background: var(--soft); }
 [data-sc="foot"] { padding: 10px 4px; }
 .player { margin: 10px 0 4px; }
 .demo-headline .sc-op::before { content: ""; }
-.static-figure { margin: 6px 0 0; font-size: 13px; }
-.static-figure summary { cursor: pointer; color: var(--muted); }
-.static-svg-wrap { border: 1px solid var(--line); border-radius: 8px; overflow: auto; background: #fff; margin-top: 6px; }
-.static-svg-wrap svg { max-width: 100%; height: auto; display: block; }
 .excluded p { font-size: 13px; color: var(--warn); margin: 2px 0; }
 td.status.st-符合预期 { color: var(--ok, #1a7f4b); font-weight: 600; }
 td.status.st-未执行 { color: var(--muted); }
@@ -526,7 +498,7 @@ footer.backtop button { border:none; background:var(--soft); border-radius:4px; 
 <button data-toggle-toc>${T.toggleToc}</button>
 ${spine.join('')}
 <span class="spacer"></span>
-<span class="theme-dots">${T.theme} <button data-set-hue="pine" title="${T.huePine}"></button><button data-set-hue="indigo" title="${T.hueIndigo}"></button><button data-set-hue="umber" title="${T.hueUmber}"></button><button data-set-hue="chestnut" title="${T.hueChestnut}"></button><button data-set-hue="rouge" title="${T.hueRouge}"></button></span>
+<span class="theme-dots">${T.theme} <button data-set-hue="indigo" title="${T.hueIndigo}"></button><button data-set-hue="pine" title="${T.huePine}"></button><button data-set-hue="umber" title="${T.hueUmber}"></button><button data-set-hue="chestnut" title="${T.hueChestnut}"></button><button data-set-hue="rouge" title="${T.hueRouge}"></button></span>
 </nav>
 <main>
 ${hasLead ? leadHtml : `<section class="chapter" id="scope"><div class="eyebrow">${T.scope}</div><p class="lede">${esc(artifact?.course?.scope ?? '')}</p>${arr(artifact?.course?.accessUrls).map(u => `<p class="meta-line">入口：<code>${esc(u)}</code></p>`).join('')}${artifact?.course?.screenshotNote ? `<p class="meta-line">${esc(artifact.course.screenshotNote)}</p>` : ''}</section>
@@ -577,9 +549,9 @@ document.querySelector('[data-toggle-toc]').addEventListener('click', function (
 });
 // Theme = hue; light/dark variant comes purely from prefers-color-scheme
 // (CSS media queries) — the browser owns dark-mode, the page only picks a hue.
-var HUES = ['pine', 'indigo', 'umber', 'chestnut', 'rouge'];
-var huePref = localStorage.getItem('walkdoc-hue') || 'pine';
-if (HUES.indexOf(huePref) < 0) huePref = 'pine';
+var HUES = ['indigo', 'pine', 'umber', 'chestnut', 'rouge'];
+var huePref = localStorage.getItem('walkdoc-hue') || 'indigo';
+if (HUES.indexOf(huePref) < 0) huePref = 'indigo';
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', huePref);
   document.querySelectorAll('.theme-dots button').forEach(function (b) {
