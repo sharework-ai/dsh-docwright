@@ -115,6 +115,33 @@ export const rules = [
     }
   },
   {
+    id: 'doc/demo-unique',
+    severity: 'error',
+    suggestion:
+      '每个流程的演示必须来自它自己的 SHOT 产物：多个走查记录引用同一个 shotId，说明走查记录阶段共用了一份演示而不是逐流程实走录制。回到 walkthrough-process，为每个流程单独录制并产出各自的 shot-compose 演示，再重新汇编文档。',
+    check(artifact, context) {
+      const records = arr(context?.upstream).filter(u => isObject(u) && u.docType === 'walkthrough-process')
+      const byShot = new Map()
+      records.forEach((r) => {
+        const shot = r?.shot
+        if (shot === undefined || shot === null || shot === '') return
+        if (!byShot.has(shot)) byShot.set(shot, [])
+        byShot.get(shot).push(r?.name)
+      })
+      const issues = []
+      for (const [shot, names] of byShot) {
+        if (names.length > 1) {
+          issues.push(issue(
+            '$.chapters',
+            `多个流程（${names.join('、')}）的走查记录引用了同一个 shot=${JSON.stringify(shot)}：每个流程的演示必须是它自己的 shot-compose 产物，共用一份演示会让文档里每个操作演示都长一样。`,
+            { shot, processes: names }
+          ))
+        }
+      }
+      return issues
+    }
+  },
+  {
     id: 'doc/excluded-not-in-tree',
     severity: 'error',
     suggestion: 'excluded 点名的流程不得同时出现在文档树里：从 chapters[].processes[] 删除它，或把它从 excluded 移除（发布它）。',
