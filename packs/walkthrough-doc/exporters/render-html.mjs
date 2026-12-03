@@ -443,11 +443,11 @@ nav.spine button.active { background: var(--ink); color: #fff; }
 nav.spine .spacer { flex: 1; }
 .theme-dots { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .theme-dots button { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; }
-.theme-dots button[data-set-theme="pine"] { background: linear-gradient(90deg, #173e38 50%, #9fc4ba 50%); }
-.theme-dots button[data-set-theme="indigo"] { background: linear-gradient(90deg, #065279 50%, #9fd0e8 50%); }
-.theme-dots button[data-set-theme="umber"] { background: linear-gradient(90deg, #41555d 50%, #a7bfca 50%); }
-.theme-dots button[data-set-theme="chestnut"] { background: linear-gradient(90deg, #60281e 50%, #d9a08f 50%); }
-.theme-dots button[data-set-theme="rouge"] { background: linear-gradient(90deg, #9d2933 50%, #e2a0a8 50%); }
+.theme-dots button[data-set-hue="pine"] { background: linear-gradient(90deg, #173e38 50%, #9fc4ba 50%); }
+.theme-dots button[data-set-hue="indigo"] { background: linear-gradient(90deg, #065279 50%, #9fd0e8 50%); }
+.theme-dots button[data-set-hue="umber"] { background: linear-gradient(90deg, #41555d 50%, #a7bfca 50%); }
+.theme-dots button[data-set-hue="chestnut"] { background: linear-gradient(90deg, #60281e 50%, #d9a08f 50%); }
+.theme-dots button[data-set-hue="rouge"] { background: linear-gradient(90deg, #9d2933 50%, #e2a0a8 50%); }
 .theme-dots button.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
 aside.toc { position: fixed; top: 0; bottom: 0; left: 0; width: 252px; overflow: auto; padding: 14px 12px 30px; border-right: 1px solid var(--line); background: var(--panel); font-size: 13px; z-index: 6; }
 aside.toc .toc-title { font-size: 12px; letter-spacing: 2px; color: var(--muted); margin-bottom: 8px; }
