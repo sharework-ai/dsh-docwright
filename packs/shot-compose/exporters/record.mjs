@@ -4,7 +4,7 @@
 // clicked / filled element's bounding box in shot-local native pixels, so
 // box coordinates are grounded in what actually happened instead of guessed.
 //
-// Usage: node record.mjs <steps.json> --out <dir>
+// Usage: node record.mjs <steps.json> --out <dir> [--region-margin <px>]  (default 8: region rect grows by this many viewport px per side)
 // steps.json shape:
 // {
 //   "operation": "…",                       // artifact operation text
@@ -100,18 +100,21 @@ for (const [si, step] of (plan.steps ?? []).entries()) {
 }
 await browser.close()
 
-// Regions from recorded events: element bounding box grown by margin,
-// normalized to the viewport (0..1). Desc placeholder uses the action kind;
-// vision review / manual pass refines it (and writes proper labels).
+// Regions from recorded events: element bounding box grown by --region-margin
+// (default 8 viewport px per side), normalized to the viewport (0..1). Desc
+// placeholder uses the action kind; vision review / manual pass refines it
+// (and writes proper labels).
+const regionMargin = Number(get('--region-margin'))
+const MARGIN_PX = Number.isFinite(regionMargin) && regionMargin >= 0 ? regionMargin : 8
 const boxes = new Map()
 for (const step of steps) {
   const list = []
   for (const ev of step.events) {
     if (!ev.rect) continue
-    const x0 = Math.max(0, ev.rect.x - 8)
-    const y0 = Math.max(0, ev.rect.y - 8)
-    const x1 = Math.min(vw, ev.rect.x + ev.rect.width + 8)
-    const y1 = Math.min(vh, ev.rect.y + ev.rect.height + 8)
+    const x0 = Math.max(0, ev.rect.x - MARGIN_PX)
+    const y0 = Math.max(0, ev.rect.y - MARGIN_PX)
+    const x1 = Math.min(vw, ev.rect.x + ev.rect.width + MARGIN_PX)
+    const y1 = Math.min(vh, ev.rect.y + ev.rect.height + MARGIN_PX)
     const n4 = (v) => Math.round(v * 10000) / 10000
     list.push({
       id: `op${step.index}-${list.length + 1}`,

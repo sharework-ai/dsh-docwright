@@ -369,6 +369,49 @@ export const rules = [
     }
   },
   {
+    id: 'shot/region-margin',
+    severity: 'error',
+    suggestion: 'margin 是可选的红框外扩比例（水平按截图宽、垂直按截图高，四边各向外扩该比例）；必须是非负数字，且外扩后的框不能越出截图——rect 贴边时先内收 rect 或调小 margin。',
+    check(artifact) {
+      const issues = []
+      arr(artifact?.steps).forEach((step, si) => {
+        arr(step?.shots).forEach((shot, i) => {
+          const W = num(shot?.nativeW)
+          const H = num(shot?.nativeH)
+          arr(shot?.regions).forEach((region, j) => {
+            const margin = region?.margin
+            if (margin === undefined) return
+            const path = `$.steps[${si}].shots[${i}].regions[${j}].margin`
+            const m = num(margin)
+            if (m === null || m < 0) {
+              issues.push({
+                jsonPath: path,
+                message: say(artifact, `区域 ${region?.id} 的 margin 必须是非负数字（归一化比例），不写则为 0。`, `Region ${region?.id} margin must be a non-negative number (normalized fraction); omit for 0.`),
+                snapshot: { margin }
+              })
+              return
+            }
+            const rect = regionRect(region)
+            if (!rect || W === null || H === null) return
+            const grown = { x: (rect[0] - m) * W, y: (rect[1] - m) * H, w: (rect[2] - rect[0] + 2 * m) * W, h: (rect[3] - rect[1] + 2 * m) * H }
+            if (!inside({ x: 0, y: 0, w: W, h: H }, grown)) {
+              issues.push({
+                jsonPath: path,
+                message: say(
+                  artifact,
+                  `区域 ${region?.id} 的 margin=${m} 外扩后越出截图 ${shot?.file}（${W}×${H}）：调小 margin 或内收 rect。`,
+                  `Region ${region?.id} margin=${m} pushes the box outside shot ${shot?.file}.`
+                ),
+                snapshot: { margin: m }
+              })
+            }
+          })
+        })
+      })
+      return issues
+    }
+  },
+  {
     id: 'shot/region-camera-contains',
     severity: 'error',
     suggestion: 'camera（放大取景框，归一化矩形）必须完整包住该区域的 rect 且不越出图片：没写 camera 就删掉，交给渲染端默认取景。',

@@ -206,7 +206,7 @@ function playerPayload(demo) {
           src: s ?? '',
           nativeW: shot?.nativeW ?? 1,
           nativeH: shot?.nativeH ?? 1,
-          regions: arr(shot?.regions).map(r => ({ id: r?.id, label: r?.label, desc: r?.desc, rect: r?.rect, ...(r?.pin !== undefined ? { pin: r.pin } : {}) })),
+          regions: arr(shot?.regions).map(r => ({ id: r?.id, label: r?.label, desc: r?.desc, rect: r?.rect, ...(r?.margin !== undefined ? { margin: r.margin } : {}), ...(r?.pin !== undefined ? { pin: r.pin } : {}) })),
         }
       }),
     })),

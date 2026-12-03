@@ -9,6 +9,15 @@ contract as the pack's `rules/functions.js`. These are export tooling only:
 they never enter generation or validation; the docwright engine ignores this
 directory.
 
+## Region margin
+
+Regions carry an optional `margin` (number, default 0): a red-box outward
+expansion as a fraction of the shot, per axis (width horizontally, height
+vertically), applied on all four sides. Every renderer honors it — static SVG
+boxes, motion/PPTX playback boxes (`boxRectPx` in motion-lib), and the
+interactive player overlay — so the box reads identically across formats.
+The grown box must stay inside the image (rule `shot/region-margin`).
+
 ## Usage
 
 ```sh
