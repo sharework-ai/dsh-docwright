@@ -250,12 +250,15 @@ export function mountPlayer(root, payload) {
     const R = PIN_RADIUS / scale
     const c = PIN_CLEARANCE / scale
     const [l, t, r, b] = region.rect
+    const m = Number(region.margin) || 0
+    const mx = m * shot.nativeW
+    const my = m * shot.nativeH
     const box = document.createElement('div')
     box.className = 'sc-region-box'
-    box.style.left = l * shot.nativeW + 'px'
-    box.style.top = t * shot.nativeH + 'px'
-    box.style.width = (r - l) * shot.nativeW + 'px'
-    box.style.height = (b - t) * shot.nativeH + 'px'
+    box.style.left = l * shot.nativeW - mx + 'px'
+    box.style.top = t * shot.nativeH - my + 'px'
+    box.style.width = (r - l) * shot.nativeW + 2 * mx + 'px'
+    box.style.height = (b - t) * shot.nativeH + 2 * my + 'px'
     box.style.borderWidth = Math.max(1.5, 2 / scale) + 'px'
     box.style.borderRadius = 3 / scale + 'px'
     layer.append(box)

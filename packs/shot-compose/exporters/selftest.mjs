@@ -8,7 +8,7 @@ import { deflateSync } from 'node:zlib'
 import { join } from 'node:path'
 import { renderMotionSvg, renderStaticSvg, renderSvg } from './export-svg.js'
 import { buildPptx, buildZip } from './export-pptx.js'
-import { buildPlayback, zoomFocus, effectiveMotion } from './motion-lib.js'
+import {buildPlayback, zoomFocus, effectiveMotion, boxRectPx } from './motion-lib.js'
 
 const here = new URL('.', import.meta.url).pathname
 const golden = JSON.parse(await readFile(join(here, '../samples/golden.json'), 'utf8'))
@@ -83,6 +83,13 @@ const m = effectiveMotion(golden.steps[0])
 check('effective defaults', m.transitionMs === 750 && m.fadeOutMs === 250)
 const mo = effectiveMotion({ motion: { fadeInMs: 300 } })
 check('step override wins', mo.fadeInMs === 300 && mo.boxMoveMs === 750)
+
+// boxRectPx margin: per-axis marginX/marginY grow the drawn rect; legacy
+// uniform margin falls back for both axes when the axis fields are absent.
+const mr = boxRectPx({ x: 100, y: 80, w: 40, h: 30, marginX: 10, marginY: 5 })
+check('boxRectPx per-axis margin', mr.x === 90 && mr.y === 75 && mr.w === 60 && mr.h === 40, JSON.stringify(mr))
+const mru = boxRectPx({ x: 100, y: 80, w: 40, h: 30, margin: 10 })
+check('boxRectPx legacy uniform margin', mru.x === 90 && mru.y === 70 && mru.w === 60 && mru.h === 50, JSON.stringify(mru))
 
 // Corner box: OUTER zone — anchor inset at the near edge, no pan;
 // scale = 0.5 / max ratio.

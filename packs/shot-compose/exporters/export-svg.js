@@ -318,10 +318,13 @@ export function renderStaticSvg(artifact, assetBytes = new Map(), params = {}) {
         const t = Number(rect[1]) || 0
         const rt = Number(rect[2]) || 0
         const bt = Number(rect[3]) || 0
-        const bx = x + l * Wpx * scale
-        const by = y + t * Hpx * scale
-        const bw = (rt - l) * Wpx * scale
-        const bh = (bt - t) * Hpx * scale
+        const m = Number(r?.margin) || 0
+        const mx = m * Wpx * scale
+        const my = m * Hpx * scale
+        const bx = x + l * Wpx * scale - mx
+        const by = y + t * Hpx * scale - my
+        const bw = (rt - l) * Wpx * scale + 2 * mx
+        const bh = (bt - t) * Hpx * scale + 2 * my
         return (
           `<rect data-region="${esc(String(r?.id ?? ''))}" x="${fmt(bx)}" y="${fmt(by)}" width="${fmt(bw)}" height="${fmt(bh)}" fill="${MARK_RED}" fill-opacity="0.1" stroke="${MARK_RED}" stroke-width="2"><title>${esc(String(r?.desc ?? ''))}</title></rect>` +
           circleFor(r, i, bx, by, bw, bh, Wpx * scale, Hpx * scale)

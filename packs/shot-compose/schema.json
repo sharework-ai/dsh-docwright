@@ -138,6 +138,10 @@
                         "maxItems": 4,
                         "items": { "type": "number" }
                       },
+                      "margin": {
+                        "type": "number",
+                        "description": "Optional red-box outward expansion as a fraction of the shot, per axis (0.005 = half a percent of the width horizontally / of the height vertically), applied on all four sides at render time; the drawn box grows by margin beyond rect. Default 0 = draw rect exactly. Must be a non-negative number and the grown box must stay inside the image (rule shot/region-margin)."
+                      },
                       "present": {
                         "enum": ["fade", "zoom"],
                         "description": "Motion presentation: fade = fade in in place; zoom = fade in while the image pans/zooms to frame it. Default fade."

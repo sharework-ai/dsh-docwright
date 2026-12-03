@@ -79,6 +79,7 @@ export function normalize05(artifact) {
       const boxes = shot.regions.map((r) => {
         const rect = Array.isArray(r?.rect) && r.rect.length === 4 ? r.rect : [0, 0, 0, 0]
         const num = (v) => Number(v) || 0
+        const m = num(r?.margin)
         return {
           id: r.id,
           desc: r.desc ?? r.label ?? '',
@@ -87,7 +88,8 @@ export function normalize05(artifact) {
           y: rect[1] * H,
           w: (rect[2] - rect[0]) * W,
           h: (rect[3] - rect[1]) * H,
-          margin: 0,
+          marginX: m * W,
+          marginY: m * H,
           scope: r.scope ?? 'both',
           present: r.present ?? 'fade',
           camera: r.camera,
@@ -101,14 +103,16 @@ export function normalize05(artifact) {
   return { ...artifact, steps }
 }
 
-/** Drawn rect of a box in shot-local native pixels (grown by margin). */
+/** Drawn rect of a box in shot-local native pixels (grown by margin per axis; marginX/marginY are native px, legacy uniform margin falls back for both). */
 export function boxRectPx(box) {
-  const m = num(box?.margin) || 0
+  const hasAxis = (v) => typeof v === 'number' && Number.isFinite(v)
+  const mx = hasAxis(box?.marginX) ? box.marginX : num(box?.margin)
+  const my = hasAxis(box?.marginY) ? box.marginY : num(box?.margin)
   return {
-    x: (num(box?.x) || 0) - m,
-    y: (num(box?.y) || 0) - m,
-    w: (num(box?.w) || 0) + 2 * m,
-    h: (num(box?.h) || 0) + 2 * m
+    x: (num(box?.x) || 0) - mx,
+    y: (num(box?.y) || 0) - my,
+    w: (num(box?.w) || 0) + 2 * mx,
+    h: (num(box?.h) || 0) + 2 * my
   }
 }
 
