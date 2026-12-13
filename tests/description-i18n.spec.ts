@@ -64,8 +64,8 @@ describe('builtin packs ship bilingual descriptions', () => {
   it('keeps zh and en distinct so the UI and the model face read different languages', async () => {
     const packs = await loadPacks(packsRoot, {})
     const plan = packs.get('cosmic-plan')!
-    expect(resolveLocalized(plan.manifest.description, 'zh')).toContain('功能点估算')
-    expect(resolveLocalized(plan.manifest.description, 'en')).toContain('function-point estimation plan')
+    expect(resolveLocalized(plan.manifest.description, 'zh')).toContain('识别和规划需求')
+    expect(resolveLocalized(plan.manifest.description, 'en')).toContain('Identify and plan requirements')
   })
 
   it('passes descriptions through the catalog verbatim (the browser resolves the locale)', async () => {
