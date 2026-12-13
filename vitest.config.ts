@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.spec.ts'],
     environment: 'node',
+    globalSetup: './tests/support/temp-root.ts',
+    setupFiles: ['./tests/support/temp-fs.ts'],
     coverage: {
       // The browser client (src/client) is exercised by the headless-browser
       // acceptance lane (S4, AGENTS.md), not by jsdom render tests — same
