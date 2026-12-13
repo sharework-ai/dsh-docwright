@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync, mkdtempSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs'
+import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -37,7 +38,7 @@ function depsFor(packsDir: string, name: string) {
 
 describe('deletePack retires into .trash', () => {
   it('moves the pack directory into .trash and the pack stops loading', async () => {
-    const packsDir = mkdtempSync(join(tmpdir(), 'dw-trash-'))
+    const packsDir = await mkdtemp(join(tmpdir(), 'dw-trash-'))
     writePack(join(packsDir, 'solo'), 'solo', '1.0.0')
     await deletePack(depsFor(packsDir, 'solo'), 'solo')
     expect(existsSync(join(packsDir, 'solo'))).toBe(false)
@@ -49,7 +50,7 @@ describe('deletePack retires into .trash', () => {
   })
 
   it('a same-second re-delete replaces the same-name backup instead of failing', async () => {
-    const packsDir = mkdtempSync(join(tmpdir(), 'dw-trash-'))
+    const packsDir = await mkdtemp(join(tmpdir(), 'dw-trash-'))
     for (const v of ['1.0.0', '2.0.0']) {
       writePack(join(packsDir, 'solo'), 'solo', v)
       await deletePack(depsFor(packsDir, 'solo'), 'solo')
@@ -59,7 +60,7 @@ describe('deletePack retires into .trash', () => {
   })
 
   it('keeps only the newest TRASH_KEEP copies per pack name', async () => {
-    const packsDir = mkdtempSync(join(tmpdir(), 'dw-trash-'))
+    const packsDir = await mkdtemp(join(tmpdir(), 'dw-trash-'))
     const trashRoot = join(packsDir, '.trash')
     // Older backups as the delete lane would have left them, oldest first.
     for (let i = TRASH_KEEP + 2; i >= 1; i--) {
@@ -77,7 +78,7 @@ describe('deletePack retires into .trash', () => {
 
 describe('the loader ignores dot directories', () => {
   it('a retired .trash copy never loads or shadows', async () => {
-    const packsDir = mkdtempSync(join(tmpdir(), 'dw-trash-'))
+    const packsDir = await mkdtemp(join(tmpdir(), 'dw-trash-'))
     writePack(join(packsDir, 'live'), 'live', '1.0.0')
     writePack(join(packsDir, '.trash', 'live-20260101T00-00-00'), 'live', '0.9.0')
     const packs = await loadPacks(packsDir, {})

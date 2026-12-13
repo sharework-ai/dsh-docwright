@@ -38,11 +38,12 @@ describe('build stamp (issue #3: the loaded artifact reports its own build)', ()
 
 describe('pack load rejects rules the engine build cannot execute (issue #2)', () => {
   it('loadOnePack fails loud at load with the stale-build hint, not at evaluation', async () => {
-    const { mkdtempSync, writeFileSync, mkdirSync, rmSync } = await import('node:fs')
+    const { writeFileSync, mkdirSync, rmSync } = await import('node:fs')
+    const { mkdtemp } = await import('node:fs/promises')
     const { tmpdir } = await import('node:os')
     const { join } = await import('node:path')
     const { loadPacks } = await import('../src/pack-loader.ts')
-    const root = mkdtempSync(join(tmpdir(), 'given-path-load-'))
+    const root = await mkdtemp(join(tmpdir(), 'given-path-load-'))
     try {
       const dir = join(root, 'future-pack')
       mkdirSync(join(dir, 'rules'), { recursive: true })
