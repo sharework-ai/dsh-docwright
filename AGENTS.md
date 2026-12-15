@@ -73,7 +73,7 @@ must be done by the agent itself after any tool-contract change.
 1. Build + restart so the web service loads the new bundle (only restart
    without build = old code): `pnpm run build` then
    `bash ~/workspaces/doc-harness/scripts/dsh-web.sh restart`; wait ~12s, get
-   the URL: `.../dsh-web.sh url` (prints `https://dsh.shrwk.com/?token=...`).
+   the URL: `.../dsh-web.sh url` (prints `https://dsh.int.shrwk.com/?token=...`).
 2. Prepare the workspace `~/文档/deepseek-harness/default-workspace/`:
    `input/` = the user's requirement doc (`req.md`), `references/` = project
    reference knowledge; CLEAN previous outputs per test need:
